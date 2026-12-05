@@ -1,40 +1,44 @@
 #include "CSMC.h"
 
 #include <IOKit/IOKitLib.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+// Plain C types rather than <stdint.h>: some SDKs hide the fixed-width
+// typedefs from C modules. The SMC struct layout depends on these sizes.
+_Static_assert(sizeof(unsigned short) == 2, "SMC layout needs 16-bit short");
+_Static_assert(sizeof(unsigned int) == 4, "SMC layout needs 32-bit int");
 
 // Layout of the AppleSMC user-client structure (selector 2, "handle yield").
 typedef struct {
     char major, minor, build, reserved;
-    uint16_t release;
+    unsigned short release;
 } SMCVersion;
 
 typedef struct {
-    uint16_t version, length;
-    uint32_t cpuPLimit, gpuPLimit, memPLimit;
+    unsigned short version, length;
+    unsigned int cpuPLimit, gpuPLimit, memPLimit;
 } SMCPowerLimit;
 
 typedef struct {
-    uint32_t dataSize, dataType;
+    unsigned int dataSize, dataType;
     char dataAttributes;
 } SMCKeyInfo;
 
 typedef struct {
-    uint32_t key;
+    unsigned int key;
     SMCVersion version;
     SMCPowerLimit powerLimit;
     SMCKeyInfo keyInfo;
     char result, status, command;
-    uint32_t data32;
+    unsigned int data32;
     unsigned char bytes[32];
 } SMCParam;
 
 enum { kSMCHandleYield = 2, kSMCReadKey = 5, kSMCGetKeyInfo = 9 };
 
-static uint32_t FourCC(const char *s) {
-    return ((uint32_t)s[0] << 24) | ((uint32_t)s[1] << 16) | ((uint32_t)s[2] << 8) | (uint32_t)s[3];
+static unsigned int FourCC(const char *s) {
+    return ((unsigned int)s[0] << 24) | ((unsigned int)s[1] << 16) | ((unsigned int)s[2] << 8) | (unsigned int)s[3];
 }
 
 /// Reads a numeric SMC key. Supports `flt ` (Apple Silicon), `fpe2` (Intel)
@@ -59,7 +63,7 @@ static int ReadKey(io_connect_t connection, const char *name, double *value) {
         return -1;
     }
 
-    uint32_t type = input.keyInfo.dataType;
+    unsigned int type = input.keyInfo.dataType;
     if (type == FourCC("flt ")) {
         float f;
         memcpy(&f, output.bytes, sizeof f);
