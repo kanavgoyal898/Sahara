@@ -58,14 +58,14 @@ struct Start: ParsableCommand {
         let seconds = try SessionDuration.parse(duration)
 
         var targetCelsius = preset.targetCelsius
-        var label = "\(preset.emoji) \(preset.rawValue)"
+        var label = preset.rawValue
         if let target {
             let (clamped, wasClamped) = SafetyLimits.clampTarget(target)
             if wasClamped {
                 terminal.warn("Target \(Format.celsius(target)) is outside the safe range; using \(Format.celsius(clamped)).")
             }
             targetCelsius = clamped
-            label = "🎯 custom"
+            label = "custom"
         }
 
         let workers = cores ?? LoadGenerator.defaultWorkerCount
@@ -87,7 +87,7 @@ struct Start: ParsableCommand {
         }
 
         terminal.line(
-            "🏜️  Sahara \(label) → \(Format.celsius(targetCelsius)) for \(Format.clock(seconds)) on \(workers) cores. Ctrl-C to stop."
+            "Sahara \(label) → \(Format.celsius(targetCelsius)) for \(Format.clock(seconds)) on \(workers) cores. Ctrl-C to stop."
         )
 
         let interrupt = InterruptMonitor()

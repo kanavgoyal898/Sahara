@@ -13,11 +13,11 @@ struct Terminal {
     }
 
     func warn(_ text: String) {
-        FileHandle.standardError.write(Data("⚠️  \(text)\n".utf8))
+        FileHandle.standardError.write(Data("warning: \(text)\n".utf8))
     }
 
     func error(_ text: String) {
-        FileHandle.standardError.write(Data("⛔️ \(text)\n".utf8))
+        FileHandle.standardError.write(Data("error: \(text)\n".utf8))
     }
 
     func paint(_ text: String, _ code: Int) -> String {
@@ -66,9 +66,9 @@ enum Format {
     static func summary(_ summary: SessionSummary) -> String {
         let headline: String
         switch summary.outcome {
-        case .completed: headline = "☀️  All done — enjoy the warmth."
-        case .interrupted: headline = "👋 Stopped. Stay warm!"
-        case .aborted(let reason): headline = "🛑 Stopped for safety: \(reason)"
+        case .completed: headline = "Done. Enjoy the warmth."
+        case .interrupted: headline = "Stopped. Stay warm!"
+        case .aborted(let reason): headline = "Stopped for safety: \(reason)"
         }
         var lines = [headline]
         var detail = "   Ran \(clock(summary.elapsed)), average effort \(Int((summary.averageDuty * 100).rounded()))%"

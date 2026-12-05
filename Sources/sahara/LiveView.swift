@@ -38,10 +38,10 @@ final class LiveView {
 
     private func compose(_ report: TickReport) -> String {
         let cpu = report.readings.cpuCelsius.map(colouredTemperature(target: report.target)) ?? "CPU n/a"
-        let battery = report.readings.batteryCelsius.map { "  🔋 \(Format.celsius($0))" } ?? ""
+        let battery = report.readings.batteryCelsius.map { "  battery \(Format.celsius($0))" } ?? ""
         let percent = Int((report.duty * 100).rounded())
         return "\(label)  \(cpu) → \(Format.celsius(report.target))  \(bar(report.duty)) \(pad(percent))%"
-            + "\(battery)  ⏱ \(Format.clock(report.remaining)) left  [\(report.readings.thermalLevel)]"
+            + "\(battery)  \(Format.clock(report.remaining)) left  [\(report.readings.thermalLevel)]"
     }
 
     private func colouredTemperature(target: Double) -> (Double) -> String {

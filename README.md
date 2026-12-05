@@ -1,4 +1,4 @@
-# 🏜️ Sahara
+# Sahara
 
 [![CI](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml)
 
@@ -8,8 +8,8 @@ temperatures the whole time so it never overheats your Mac.
 
 ```
 $ sahara start --preset warm
-🏜️  Sahara ☕️ warm → 72.0 °C for 30:00 on 9 cores. Ctrl-C to stop.
-☕️ warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  🔋 33.1 °C  ⏱ 24:10 left  [nominal]
+Sahara warm → 72.0 °C for 30:00 on 9 cores. Ctrl-C to stop.
+warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  battery 33.1 °C  24:10 left  [nominal]
 ```
 
 ## Install
@@ -63,12 +63,39 @@ them can stop the heating.
 
 ## How it works
 
+Every second, Sahara runs one pass of this control loop:
+
+```mermaid
+flowchart LR
+    S["Sensors<br/>IOHID die and battery temps,<br/>macOS thermal state, power"]
+    P{"Safety policy"}
+    C["PI controller<br/>duty 0 to 1"]
+    L["Load generator<br/>N threads: spin duty x 100 ms,<br/>sleep the rest"]
+    X(["Stop: load to zero,<br/>workers joined"])
+
+    S --> P
+    P -- "proceed (with cap)" --> C
+    P -- abort --> X
+    C --> L
+    L -. "heat" .-> S
 ```
- ┌──────────── every second ────────────┐
- │ sensors ──► safety policy ──► PI controller ──► load generator
- │ (IOHID,      (abort / cap)     (duty 0…1)        (N threads: spin
- │  thermal state, power)                            duty×100 ms, sleep rest)
- └──────────────────────────────────────┘
+
+The safety checks run in this order on every tick, and the first one that fails
+stops the session:
+
+```mermaid
+flowchart TD
+    A[Tick] --> B{"Low Power Mode on<br/>and not allowed?"}
+    B -- yes --> Z([Abort])
+    B -- no --> C{"On battery and not allowed,<br/>or charge below 30%?"}
+    C -- yes --> Z
+    C -- no --> D{"Thermal pressure<br/>serious or critical?"}
+    D -- yes --> Z
+    D -- no --> E{"CPU at or above 95 °C,<br/>or battery at or above 40 °C?"}
+    E -- yes --> Z
+    E -- no --> F{"3 sensor failures<br/>in a row?"}
+    F -- yes --> Z
+    F -- no --> G["Proceed: cap 100%,<br/>40% with no CPU sensor,<br/>30% under fair pressure"]
 ```
 
 * **`SaharaCore`** holds all of the logic behind small protocols (`TemperatureSource`,

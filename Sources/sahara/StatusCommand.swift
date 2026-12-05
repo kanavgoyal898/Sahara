@@ -28,7 +28,7 @@ struct Status: ParsableCommand {
             snapshot = nil
         }
 
-        terminal.line("🏜️  Sahara status")
+        terminal.line("Sahara status")
         terminal.line("  CPU die      " + describeCPU(snapshot))
         terminal.line("  Battery      " + (snapshot?.battery.map(Format.celsius) ?? "n/a"))
         terminal.line("  Thermal      \(system.thermalLevel)")
@@ -46,9 +46,9 @@ struct Status: ParsableCommand {
         switch SafetyPolicy(limits: SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)).evaluate(readings) {
         case .proceed(let maxDuty, let warning):
             let note = warning.map { " (\($0))" } ?? ""
-            terminal.line("  Ready        ✅ yes, up to \(Int(maxDuty * 100))% effort\(note)")
+            terminal.line("  Ready        yes, up to \(Int(maxDuty * 100))% effort\(note)")
         case .abort(let reason):
-            terminal.line("  Ready        ⛔️ no — \(reason)")
+            terminal.line("  Ready        no — \(reason)")
         }
 
         if sensors, let snapshot {

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Removed all emojis from CLI output and documentation; warnings and errors are
+  now prefixed with `warning:` and `error:`.
+- README architecture and safety diagrams are now Mermaid.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
@@ -17,4 +24,5 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
+[Unreleased]: https://github.com/kanavgoyal898/sahara/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/kanavgoyal898/sahara/releases/tag/v0.1.0

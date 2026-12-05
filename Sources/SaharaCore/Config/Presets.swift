@@ -14,14 +14,6 @@ public enum Preset: String, CaseIterable, Sendable {
         case .toasty: 80
         }
     }
-
-    public var emoji: String {
-        switch self {
-        case .cozy: "🧣"
-        case .warm: "☕️"
-        case .toasty: "🔥"
-        }
-    }
 }
 
 /// Session length bounds and parsing of human-friendly durations.
