@@ -2,8 +2,9 @@ import ArgumentParser
 import Foundation
 import SaharaCore
 
-struct Start: ParsableCommand {
+struct StartCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
+        commandName: "start",
         abstract: "Start warming. Press Ctrl-C to stop at any time.",
         discussion: """
             Presets target these CPU die temperatures:
@@ -20,7 +21,8 @@ struct Start: ParsableCommand {
 
     @Option(
         name: .shortAndLong,
-        help: "Custom CPU target in °C (\(Int(SafetyLimits.targetFloor))–\(Int(SafetyLimits.targetCeiling))). Overrides --preset."
+        help:
+            "Custom CPU target in °C (\(Int(SafetyLimits.targetFloor))–\(Int(SafetyLimits.targetCeiling))). Overrides --preset."
     )
     var target: Double?
 
@@ -62,7 +64,8 @@ struct Start: ParsableCommand {
         if let target {
             let (clamped, wasClamped) = SafetyLimits.clampTarget(target)
             if wasClamped {
-                terminal.warn("Target \(Format.celsius(target)) is outside the safe range; using \(Format.celsius(clamped)).")
+                terminal.warn(
+                    "Target \(Format.celsius(target)) is outside the safe range; using \(Format.celsius(clamped)).")
             }
             targetCelsius = clamped
             label = "custom"

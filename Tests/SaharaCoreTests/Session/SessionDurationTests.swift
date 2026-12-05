@@ -1,4 +1,5 @@
 import Testing
+
 @testable import SaharaCore
 
 @Suite("Duration parsing")
@@ -19,11 +20,5 @@ struct SessionDurationTests {
     @Test(arguments: ["5s", "3h", "0"])
     func rejectsOutOfRange(text: String) {
         #expect(throws: SessionDuration.ParseError.outOfRange(text)) { try SessionDuration.parse(text) }
-    }
-
-    @Test func presetsStayBelowTargetCeiling() {
-        for preset in Preset.allCases {
-            #expect(preset.targetCelsius <= SafetyLimits.targetCeiling)
-        }
     }
 }

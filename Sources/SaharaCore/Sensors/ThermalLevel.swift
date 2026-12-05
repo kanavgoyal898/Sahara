@@ -25,16 +25,3 @@ public enum ThermalLevel: Int, Sendable, Comparable, CustomStringConvertible {
         }
     }
 }
-
-/// OS-level signals that are independent of the raw sensors.
-public protocol SystemStateProvider: Sendable {
-    var thermalLevel: ThermalLevel { get }
-    var isLowPowerModeEnabled: Bool { get }
-}
-
-public struct ProcessInfoSystemState: SystemStateProvider {
-    public init() {}
-
-    public var thermalLevel: ThermalLevel { ThermalLevel(ProcessInfo.processInfo.thermalState) }
-    public var isLowPowerModeEnabled: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
-}

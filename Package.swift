@@ -5,11 +5,11 @@ let package = Package(
     name: "Sahara",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "sahara", targets: ["sahara"]),
+        .executable(name: "sahara", targets: ["SaharaCLI"]),
         .library(name: "SaharaCore", targets: ["SaharaCore"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
+        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0")
     ],
     targets: [
         // Thin C shim over the private IOHIDEventSystemClient API used to read
@@ -26,7 +26,7 @@ let package = Package(
             dependencies: ["CIOHID"]
         ),
         .executableTarget(
-            name: "sahara",
+            name: "SaharaCLI",
             dependencies: [
                 "SaharaCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),

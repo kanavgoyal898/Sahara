@@ -2,8 +2,9 @@ import ArgumentParser
 import Foundation
 import SaharaCore
 
-struct Status: ParsableCommand {
+struct StatusCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
+        commandName: "status",
         abstract: "Show temperatures, thermal pressure and power, and whether Sahara may run."
     )
 
@@ -43,7 +44,9 @@ struct Status: ParsableCommand {
             power: power,
             consecutiveSensorFailures: snapshot == nil ? 1 : 0
         )
-        switch SafetyPolicy(limits: SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)).evaluate(readings) {
+        switch SafetyPolicy(limits: SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower))
+            .evaluate(readings)
+        {
         case .proceed(let maxDuty, let warning):
             let note = warning.map { " (\($0))" } ?? ""
             terminal.line("  Ready        yes, up to \(Int(maxDuty * 100))% effort\(note)")
@@ -54,8 +57,12 @@ struct Status: ParsableCommand {
         if sensors, let snapshot {
             terminal.line("")
             terminal.line("  Sensors")
-            for reading in snapshot.readings.sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
-                terminal.line("    \(reading.name.padding(toLength: 24, withPad: " ", startingAt: 0)) \(Format.celsius(reading.celsius))")
+            for reading in snapshot.readings.sorted(by: {
+                $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }) {
+                terminal.line(
+                    "    \(reading.name.padding(toLength: 24, withPad: " ", startingAt: 0)) \(Format.celsius(reading.celsius))"
+                )
             }
         }
     }

@@ -1,5 +1,4 @@
 import ArgumentParser
-import SaharaCore
 
 @main
 struct Sahara: ParsableCommand {
@@ -13,9 +12,7 @@ struct Sahara: ParsableCommand {
             Mode is on, or you're on battery without --allow-battery.
             """,
         version: "0.1.0",
-        subcommands: [Start.self, Status.self],
-        defaultSubcommand: Start.self
+        subcommands: [StartCommand.self, StatusCommand.self],
+        defaultSubcommand: StartCommand.self
     )
 }
-
-extension Preset: ExpressibleByArgument {}

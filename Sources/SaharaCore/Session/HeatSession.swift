@@ -1,51 +1,3 @@
-import Foundation
-
-public struct SessionConfig: Sendable {
-    public var targetCelsius: Double
-    public var duration: TimeInterval
-    public var limits: SafetyLimits
-    /// Seconds between control updates.
-    public var tickInterval: TimeInterval
-
-    public init(
-        targetCelsius: Double,
-        duration: TimeInterval = SessionDuration.default,
-        limits: SafetyLimits = SafetyLimits(),
-        tickInterval: TimeInterval = 1
-    ) {
-        self.targetCelsius = SafetyLimits.clampTarget(targetCelsius).target
-        self.duration = min(max(duration, 0), SessionDuration.maximum)
-        self.limits = limits
-        self.tickInterval = tickInterval
-    }
-}
-
-/// One control-loop iteration, for display.
-public struct TickReport: Sendable {
-    public let elapsed: TimeInterval
-    public let remaining: TimeInterval
-    public let target: Double
-    public let readings: Readings
-    public let duty: Double
-    public let maxDuty: Double
-    public let warning: String?
-}
-
-public enum SessionOutcome: Sendable, Equatable {
-    case completed
-    case interrupted
-    case aborted(AbortReason)
-}
-
-public struct SessionSummary: Sendable {
-    public let outcome: SessionOutcome
-    public let elapsed: TimeInterval
-    public let startCelsius: Double?
-    public let peakCelsius: Double?
-    public let endCelsius: Double?
-    public let averageDuty: Double
-}
-
 /// Runs the sample → safety → control → load loop until the time is up,
 /// the user interrupts, or a safety rule trips. Load is always stopped on exit.
 public final class HeatSession {
@@ -156,15 +108,16 @@ public final class HeatSession {
                 dutyTotal += duty
                 ticks += 1
                 lastTick = now
-                onTick(TickReport(
-                    elapsed: elapsed,
-                    remaining: config.duration - elapsed,
-                    target: config.targetCelsius,
-                    readings: readings,
-                    duty: duty,
-                    maxDuty: maxDuty,
-                    warning: warning
-                ))
+                onTick(
+                    TickReport(
+                        elapsed: elapsed,
+                        remaining: config.duration - elapsed,
+                        target: config.targetCelsius,
+                        readings: readings,
+                        duty: duty,
+                        maxDuty: maxDuty,
+                        warning: warning
+                    ))
             }
 
             // Sleep in short slices so Ctrl-C is handled promptly.

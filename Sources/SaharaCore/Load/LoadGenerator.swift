@@ -1,15 +1,6 @@
 import Foundation
 import os
 
-/// Something that turns a duty cycle into heat.
-public protocol LoadSink: AnyObject, Sendable {
-    func start()
-    /// Sets the duty cycle (`0...1`) and refreshes the watchdog heartbeat.
-    func setDuty(_ duty: Double)
-    /// Stops all work and waits for workers to exit.
-    func stop()
-}
-
 /// Generates CPU heat with duty-cycled busy loops on background threads.
 ///
 /// Each worker alternates between spinning for `duty × period` and sleeping
@@ -97,7 +88,9 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
             let cycleStart = DispatchTime.now().uptimeNanoseconds
             if cycleStart &- heartbeat > timeoutNanos {
                 // Watchdog: the controller stopped talking to us. Stand down.
-                state.withLock { $0.running = false; $0.duty = 0 }
+                state.withLock {
+                    $0.running = false; $0.duty = 0
+                }
                 break
             }
 
