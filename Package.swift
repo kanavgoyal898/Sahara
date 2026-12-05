@@ -21,9 +21,16 @@ let package = Package(
                 .linkedFramework("CoreFoundation"),
             ]
         ),
+        // Reads fan speeds from the System Management Controller.
+        .target(
+            name: "CSMC",
+            linkerSettings: [
+                .linkedFramework("IOKit")
+            ]
+        ),
         .target(
             name: "SaharaCore",
-            dependencies: ["CIOHID"]
+            dependencies: ["CIOHID", "CSMC"]
         ),
         .executableTarget(
             name: "SaharaCLI",

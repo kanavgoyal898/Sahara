@@ -7,6 +7,18 @@ struct StartCommand: ParsableCommand {
         commandName: "start",
         abstract: "Start warming.",
         discussion: """
+            Modes:
+              chassis  Warm the whole case (default). Steers by battery temperature,
+                       which sits under the palm rests, and eases off when the fans
+                       speed up so the heat stays inside instead of leaving the vents.
+              cpu      Steer by CPU temperature. Warms faster, but mostly near the hinge.
+
+            Preset targets:
+                      chassis   cpu
+              cozy    \(Self.presetColumn(.cozy))
+              warm    \(Self.presetColumn(.warm))
+              toasty  \(Self.presetColumn(.toasty))
+
             In a terminal, running with no options opens a short setup menu, and the
             session shows a live dashboard you can control with the keyboard:
               up/down   nudge the target by 1 °C
@@ -14,29 +26,39 @@ struct StartCommand: ParsableCommand {
               p         pause or resume
               q         stop (Ctrl-C works too)
 
-            Presets target these CPU die temperatures:
-              cozy    \(Int(Preset.cozy.targetCelsius)) °C
-              warm    \(Int(Preset.warm.targetCelsius)) °C
-              toasty  \(Int(Preset.toasty.targetCelsius)) °C
-
             Exit codes: 0 finished or stopped by you, 2 refused to start, 3 stopped for safety.
             """
     )
 
     static let defaultPreset = Preset.cozy
-    static let defaultDuration = "30m"
+    static let defaultMode = HeatMode.chassis
+
+    private static func presetColumn(_ preset: Preset) -> String {
+        "\(Int(preset.target(for: .chassis))) °C     \(Int(preset.target(for: .cpu))) °C"
+    }
+
+    private static func rangeText(_ mode: HeatMode) -> String {
+        "\(Int(mode.targetRange.lowerBound))–\(Int(mode.targetRange.upperBound))"
+    }
+
+    @Option(name: .shortAndLong, help: "What to steer by: chassis (default) or cpu.")
+    var mode: HeatMode?
 
     @Option(name: .shortAndLong, help: "Warmth level: \(Preset.allCases.map(\.rawValue).joined(separator: ", ")).")
     var preset: Preset?
 
     @Option(
         name: .shortAndLong,
-        help:
-            "Custom CPU target in °C (\(Int(SafetyLimits.targetFloor))–\(Int(SafetyLimits.targetCeiling))). Overrides --preset."
+        help: ArgumentHelp(
+            "Custom target in °C. Overrides --preset.",
+            discussion: "chassis: \(Self.rangeText(.chassis)) °C (battery); cpu: \(Self.rangeText(.cpu)) °C."
+        )
     )
     var target: Double?
 
-    @Option(name: .shortAndLong, help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 30m.")
+    @Option(
+        name: .shortAndLong,
+        help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m for chassis, 30m for cpu.")
     var duration: String?
 
     @Option(name: .shortAndLong, help: "Worker threads (default: all cores but two).")
@@ -77,44 +99,51 @@ struct StartCommand: ParsableCommand {
         let workers = cores ?? LoadGenerator.defaultWorkerCount
 
         // Refuse before asking any questions if it can't run anyway.
-        let probe = makeSession(target: Self.defaultPreset.targetCelsius, duration: 60, limits: limits, workers: 1)
+        let probe = makeSession(
+            mode: .cpu, target: Self.defaultPreset.target(for: .cpu), duration: 60, limits: limits, workers: 1)
         let initial = probe.sample()
         if case .abort(let reason) = SafetyPolicy(limits: limits).evaluate(initial) {
             terminal.error("Not starting: \(reason)")
             throw ExitCode(2)
         }
 
-        var targetCelsius = (preset ?? Self.defaultPreset).targetCelsius
-        var seconds = try SessionDuration.parse(duration ?? Self.defaultDuration)
+        var mode = self.mode ?? Self.defaultMode
+        var targetCelsius = (preset ?? Self.defaultPreset).target(for: mode)
+        var seconds = try duration.map { try SessionDuration.parse($0) } ?? mode.defaultDuration
         if let target {
-            let (clamped, wasClamped) = SafetyLimits.clampTarget(target)
+            let (clamped, wasClamped) = SafetyLimits.clampTarget(target, for: mode)
             if wasClamped {
                 terminal.warn(
-                    "Target \(Format.celsius(target)) is outside the safe range; using \(Format.celsius(clamped)).")
+                    "Target \(Format.celsius(target)) is outside the safe \(mode.rawValue) range "
+                        + "(\(Self.rangeText(mode)) °C); using \(Format.celsius(clamped)).")
             }
             targetCelsius = clamped
         }
 
-        let usesWizard = interactive && preset == nil && target == nil && duration == nil
+        let usesWizard = interactive && self.mode == nil && preset == nil && target == nil && duration == nil
         if usesWizard {
-            guard let choice = SetupWizard(terminal: terminal).run(currentCelsius: initial.cpuCelsius) else {
+            let wizard = SetupWizard(terminal: terminal)
+            guard let choice = wizard.run(currentCPU: initial.cpuCelsius, currentChassis: initial.batteryCelsius)
+            else {
                 terminal.line("Cancelled.")
                 return
             }
+            mode = choice.mode
             targetCelsius = choice.targetCelsius
             seconds = choice.duration
         }
 
-        let session = makeSession(target: targetCelsius, duration: seconds, limits: limits, workers: workers)
+        let session = makeSession(
+            mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers)
         // Check again right before generating load: conditions may have changed
-        // while the setup menu was open.
+        // while the setup menu was open, and chassis mode needs a battery sensor.
         if case .abort(let reason) = session.preflight() {
             terminal.error("Not starting: \(reason)")
             throw ExitCode(2)
         }
 
-        let label = target != nil ? "custom" : Dashboard.label(forTarget: targetCelsius)
-        let control = SessionControl(targetCelsius: targetCelsius)
+        let label = target != nil ? "custom" : Dashboard.label(forTarget: targetCelsius, mode: mode)
+        let control = SessionControl(targetCelsius: targetCelsius, mode: mode)
         let summary =
             interactive
             ? runWithDashboard(session, control: control, workers: workers, terminal: terminal)
@@ -127,12 +156,15 @@ struct StartCommand: ParsableCommand {
         }
     }
 
-    private func makeSession(target: Double, duration: Double, limits: SafetyLimits, workers: Int) -> HeatSession {
+    private func makeSession(
+        mode: HeatMode, target: Double, duration: Double, limits: SafetyLimits, workers: Int
+    ) -> HeatSession {
         HeatSession(
-            config: SessionConfig(targetCelsius: target, duration: duration, limits: limits),
+            config: SessionConfig(mode: mode, targetCelsius: target, duration: duration, limits: limits),
             temperatures: HIDTemperatureSource(),
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),
+            fans: SMCFanSource(),
             load: LoadGenerator(workerCount: workers)
         )
     }
@@ -167,7 +199,7 @@ struct StartCommand: ParsableCommand {
             withExtendedLifetime(interrupt) {}
         }
 
-        dashboard.flash("Warming up...")
+        dashboard.flash(control.mode == .chassis ? "Warming up. The case takes a few minutes." : "Warming up...")
         return session.run(control: control, onTick: dashboard.update)
     }
 
@@ -175,8 +207,10 @@ struct StartCommand: ParsableCommand {
         _ session: HeatSession, control: SessionControl, label: String, seconds: Double, workers: Int,
         terminal: Terminal
     ) -> SessionSummary {
+        let what = control.mode == .chassis ? "chassis" : "CPU"
         terminal.line(
-            "Sahara \(label) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) on \(Format.cores(workers)). Ctrl-C to stop."
+            "Sahara \(label): \(what) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) "
+                + "on \(Format.cores(workers)). Ctrl-C to stop."
         )
         let interrupt = InterruptMonitor(onInterrupt: { control.requestStop() })
         let view = LiveView(terminal: terminal, label: label)

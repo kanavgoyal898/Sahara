@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- Chassis mode, now the default: steers by battery temperature (under the palm
+  rests) instead of the CPU, through a slow outer loop that sets the CPU's aim and
+  eases off when the fans speed up so heat stays in the case. Chassis presets are
+  32/34/36 °C, clamped to 30–37 °C, with a 45-minute default session.
+- `--mode chassis|cpu`, and a mode question in the setup menu.
+- Fan speeds read from the SMC without root, shown in the dashboard and `sahara status`.
+- The session summary reports the chassis temperature change in chassis mode.
+
 ### Changed
 - Redesigned the live dashboard: a bordered box that fits the terminal (44–80
   columns), full-width history graph and effort gauge, an aligned two-column

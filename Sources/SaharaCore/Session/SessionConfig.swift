@@ -1,6 +1,8 @@
 import Foundation
 
 public struct SessionConfig: Sendable {
+    public var mode: HeatMode
+    /// Target for `mode`: battery temperature in chassis mode, CPU die in cpu mode.
     public var targetCelsius: Double
     public var duration: TimeInterval
     public var limits: SafetyLimits
@@ -8,13 +10,15 @@ public struct SessionConfig: Sendable {
     public var tickInterval: TimeInterval
 
     public init(
+        mode: HeatMode = .cpu,
         targetCelsius: Double,
-        duration: TimeInterval = SessionDuration.default,
+        duration: TimeInterval? = nil,
         limits: SafetyLimits = SafetyLimits(),
         tickInterval: TimeInterval = 1
     ) {
-        self.targetCelsius = SafetyLimits.clampTarget(targetCelsius).target
-        self.duration = min(max(duration, 0), SessionDuration.maximum)
+        self.mode = mode
+        self.targetCelsius = SafetyLimits.clampTarget(targetCelsius, for: mode).target
+        self.duration = min(max(duration ?? mode.defaultDuration, 0), SessionDuration.maximum)
         self.limits = limits
         self.tickInterval = tickInterval
     }

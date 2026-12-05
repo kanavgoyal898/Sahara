@@ -65,16 +65,33 @@ To uninstall, run `brew uninstall sahara`, `make uninstall`, or delete the `saha
 
 ```sh
 sahara                         # setup menu, then the live dashboard
-sahara start --preset toasty   # cozy (65 °C) · warm (72 °C) · toasty (80 °C)
-sahara start --target 70 -d 1h # custom CPU target (40–85 °C) and duration (10s–2h)
+sahara start --preset toasty   # warm the whole case (chassis mode, the default)
+sahara start --mode cpu        # steer by CPU temperature instead
+sahara start --target 35 -d 1h # custom target and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
-Running `sahara` with no options in a terminal opens a short menu to pick warmth
-and duration. Passing any of `--preset`, `--target` or `--duration` skips it.
+### Modes
+
+Heat comes from the processor near the hinge, and it takes time to spread through
+the aluminium. Sahara has two ways to steer it:
+
+| Mode | Steers by | Presets (cozy · warm · toasty) | Default length |
+|------|-----------|--------------------------------|----------------|
+| `chassis` (default) | Battery temperature, a proxy for the palm rests and underside | 32 · 34 · 36 °C (range 30–37 °C) | 45 min |
+| `cpu` | Hottest CPU die sensor | 65 · 72 · 80 °C (range 40–85 °C) | 30 min |
+
+Chassis mode warms the whole case gently. It raises the CPU's aim while the
+chassis is below target, and eases off when the fans speed up, because fan
+airflow carries heat out of the vents instead of into the case. Expect the case to
+take 10–20 minutes to warm up. CPU mode heats faster, but mostly near the hinge.
+
+Running `sahara` with no options in a terminal opens a short menu to pick the mode,
+warmth and duration. Passing any of `--mode`, `--preset`, `--target` or
+`--duration` skips it.
 
 While a session runs, the dashboard responds to these keys:
 
@@ -102,12 +119,12 @@ them can stop the heating.
 | Layer | Behaviour |
 |-------|-----------|
 | **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
-| **Target ceiling** | Targets are clamped to 40–85 °C. Apple Silicon is designed to run up to about 100 °C, so even the ceiling leaves wide headroom. |
+| **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Chassis targets are clamped to 30–37 °C, below the 40 °C battery stop. In chassis mode the CPU aim stays within 55–80 °C. |
 | **Emergency stop** | Stops if any CPU die sensor reaches 95 °C or the battery reaches 40 °C. |
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
 | **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
-| **Time limit** | Defaults to 30 minutes; the maximum is 2 hours. |
+| **Time limit** | Defaults to 45 minutes (chassis) or 30 minutes (cpu); the maximum is 2 hours. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
 | **Stays usable** | By default two cores stay free, and workers run at utility QoS so your apps come first. |
 
@@ -117,18 +134,25 @@ Every second, Sahara runs one pass of this control loop:
 
 ```mermaid
 flowchart LR
-    S["Sensors<br/>IOHID die and battery temps,<br/>macOS thermal state, power"]
+    S["Sensors<br/>IOHID die and battery temps,<br/>SMC fan speeds,<br/>macOS thermal state, power"]
     P{"Safety policy"}
+    O["Chassis controller<br/>(chassis mode only)<br/>sets the CPU aim"]
     C["PI controller<br/>duty 0 to 1"]
     L["Load generator<br/>N threads: spin duty x 100 ms,<br/>sleep the rest"]
     X(["Stop: load to zero,<br/>workers joined"])
 
     S --> P
-    P -- "proceed (with cap)" --> C
+    P -- "proceed (with cap)" --> O
+    O -- "CPU aim" --> C
     P -- abort --> X
     C --> L
     L -. "heat" .-> S
 ```
+
+In cpu mode the CPU aim is simply the target. In chassis mode the chassis
+controller raises the aim while the battery is below target, lowers it (three
+times faster) once it's above, and backs off whenever the fans run well above
+their minimum.
 
 The safety checks run in this order on every tick, and the first one that fails
 stops the session:
@@ -165,6 +189,7 @@ flowchart TD
 ```
 Sources/
   CIOHID/            C shim over the private IOHID temperature API
+  CSMC/              C shim that reads fan speeds from the SMC
   SaharaCore/        All logic, one public type per file
     Configuration/   Presets
     Control/         PI heat controller

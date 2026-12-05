@@ -27,7 +27,8 @@ struct FormatTests {
     }
 
     @Test func labelsTargetsByPreset() {
-        #expect(Dashboard.label(forTarget: Preset.warm.targetCelsius) == "warm")
-        #expect(Dashboard.label(forTarget: 71) == "custom")
+        #expect(Dashboard.label(forTarget: Preset.warm.target(for: .cpu), mode: .cpu) == "warm")
+        #expect(Dashboard.label(forTarget: Preset.warm.target(for: .chassis), mode: .chassis) == "warm")
+        #expect(Dashboard.label(forTarget: 71, mode: .cpu) == "custom")
     }
 }

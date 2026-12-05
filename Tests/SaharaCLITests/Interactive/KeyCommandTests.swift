@@ -24,7 +24,15 @@ struct KeyCommandTests {
     @Test func appliesPresetPauseAndQuit() {
         let control = SessionControl(targetCelsius: 60)
         _ = KeyCommand.selectPreset(.toasty).apply(to: control)
-        #expect(control.targetCelsius == Preset.toasty.targetCelsius)
+        #expect(control.targetCelsius == Preset.toasty.target(for: .cpu))
+    }
+
+    @Test func presetKeysUseTheSessionsMode() {
+        let control = SessionControl(targetCelsius: 32, mode: .chassis)
+        _ = KeyCommand.selectPreset(.toasty).apply(to: control)
+        #expect(control.targetCelsius == Preset.toasty.target(for: .chassis))
+        _ = KeyCommand.adjustTarget(by: 10).apply(to: control)
+        #expect(control.targetCelsius == SafetyLimits.chassisTargetCeiling)
         #expect(KeyCommand.togglePause.apply(to: control).hasPrefix("Paused"))
         #expect(control.isPaused)
         _ = KeyCommand.quit.apply(to: control)

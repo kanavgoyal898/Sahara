@@ -2,12 +2,14 @@ import SaharaCore
 
 /// Everything the dashboard shows, captured at one moment.
 struct DashboardSnapshot {
+    var mode: HeatMode
+    /// Target for `mode`: chassis (battery) or CPU temperature.
     var target: Double
     var isPaused: Bool
     var isStopping: Bool
     var workers: Int
     var report: TickReport?
-    /// CPU temperatures, oldest first, one per tick.
+    /// Temperatures of what `mode` steers by, oldest first, one per tick.
     var history: [Double]
     var message: String?
 }
@@ -50,13 +52,21 @@ enum DashboardRenderer {
 
         func boxed(width: Int) -> [String] {
             let inner = width - 4  // "│ " + content + " │"
+            let targetText = bold(Format.celsius(snapshot.target))
             var body: [String] = [""]
-            body.append(twoColumns(inner, "CPU", cpuText, "Target", bold(Format.celsius(snapshot.target))))
+            switch snapshot.mode {
+            case .chassis: body.append(twoColumns(inner, "Chassis", chassisText, "Target", targetText))
+            case .cpu: body.append(twoColumns(inner, "CPU", cpuText, "Target", targetText))
+            }
             body.append(contentsOf: historyRows(inner))
             body.append("")
             body.append(effortRow(inner))
             body.append("")
-            body.append(twoColumns(inner, "Battery", batteryText, "Power", powerText))
+            switch snapshot.mode {
+            case .chassis: body.append(twoColumns(inner, "CPU", cpuText, "CPU aim", aimText))
+            case .cpu: body.append(twoColumns(inner, "Battery", chassisText, "", ""))
+            }
+            body.append(twoColumns(inner, "Fans", fansText, "Power", powerText))
             body.append(twoColumns(inner, "Thermal", thermalText, "Cores", "\(snapshot.workers)"))
             body.append(twoColumns(inner, "Time left", timeLeftText, "Session", sessionText))
             body.append("")
@@ -71,12 +81,18 @@ enum DashboardRenderer {
 
         private func topBorder(_ width: Int) -> String {
             let left = dim("╭─ ") + bold("Sahara") + " "
-            var right = " " + label + dim(" · ") + stateText + dim(" ─╮")
-            var fill = width - TextLayout.width(left) - TextLayout.width(right)
-            if fill < 1 {
-                right = " " + stateText + dim(" ─╮")
-                fill = max(width - TextLayout.width(left) - TextLayout.width(right), 1)
+            // Drop detail from the left of the title until it fits.
+            let candidates = [
+                [snapshot.mode.rawValue, label, stateText], [label, stateText], [stateText],
+            ]
+            var right = ""
+            var fill = 1
+            for parts in candidates {
+                right = " " + parts.joined(separator: dim(" · ")) + dim(" ─╮")
+                fill = width - TextLayout.width(left) - TextLayout.width(right)
+                if fill >= 1 { break }
             }
+            fill = max(fill, 1)
             return left + dim(String(repeating: "─", count: fill)) + right
         }
 
@@ -91,8 +107,10 @@ enum DashboardRenderer {
             let indent = leftLabelWidth
             let graphWidth = inner - indent
             let recent = Array(snapshot.history.suffix(graphWidth))
-            let graph = Sparkline.render(recent, width: graphWidth)
-            let colour = recent.last.map { temperatureColour($0) } ?? 2
+            // The chassis moves by a degree or two; don't let noise look dramatic.
+            let span = snapshot.mode == .chassis ? 2.0 : 5.0
+            let graph = Sparkline.render(recent, width: graphWidth, minimumSpan: span)
+            let colour = recent.last.map { targetColour($0) } ?? 2
             let graphRow = dim(TextLayout.padRight("History", to: indent)) + terminal.paint(graph, colour)
 
             guard let low = recent.min(), let high = recent.max() else {
@@ -122,11 +140,13 @@ enum DashboardRenderer {
         // MARK: Compact layout
 
         func compact(width: Int) -> [String] {
-            var lines = [bold("Sahara") + " " + label + " " + stateText, ""]
+            var lines = [bold("Sahara") + " " + snapshot.mode.rawValue + " " + label + " " + stateText, ""]
+            let effort = "\(Int(((snapshot.isPaused ? 0 : snapshot.report?.duty ?? 0) * 100).rounded()))%"
+            let primary: (String, String) = snapshot.mode == .chassis ? ("Chassis", chassisText) : ("CPU", cpuText)
+            let secondary: (String, String) = snapshot.mode == .chassis ? ("CPU", cpuText) : ("Battery", chassisText)
             let rows: [(String, String)] = [
-                ("CPU", cpuText), ("Target", Format.celsius(snapshot.target)),
-                ("Effort", "\(Int(((snapshot.isPaused ? 0 : snapshot.report?.duty ?? 0) * 100).rounded()))%"),
-                ("Battery", batteryText), ("Thermal", thermalText), ("Left", timeLeftText),
+                primary, ("Target", Format.celsius(snapshot.target)), ("Effort", effort), secondary,
+                ("Fans", fansText), ("Thermal", thermalText), ("Left", timeLeftText),
             ]
             lines += rows.map { dim(TextLayout.padRight($0.0, to: 8)) + $0.1 }
             lines.append(TextLayout.truncate(noteText, to: width, ellipsis: "…"))
@@ -142,7 +162,7 @@ enum DashboardRenderer {
 
         // MARK: Shared pieces
 
-        private var label: String { Dashboard.label(forTarget: snapshot.target) }
+        private var label: String { Dashboard.label(forTarget: snapshot.target, mode: snapshot.mode) }
 
         private var stateText: String {
             if snapshot.isStopping { return dim("stopping") }
@@ -152,11 +172,29 @@ enum DashboardRenderer {
 
         private var cpuText: String {
             guard let cpu = snapshot.report?.readings.cpuCelsius else { return dim("--") }
-            return terminal.paint(Format.celsius(cpu), temperatureColour(cpu))
+            // In cpu mode the CPU is what's being steered, so colour it against the target.
+            return snapshot.mode == .cpu ? terminal.paint(Format.celsius(cpu), targetColour(cpu)) : Format.celsius(cpu)
         }
 
-        private var batteryText: String {
-            snapshot.report?.readings.batteryCelsius.map(Format.celsius) ?? dim("--")
+        /// Battery temperature: the chassis reading.
+        private var chassisText: String {
+            guard let chassis = snapshot.report?.readings.batteryCelsius else { return dim("--") }
+            return snapshot.mode == .chassis
+                ? terminal.paint(Format.celsius(chassis), targetColour(chassis)) : Format.celsius(chassis)
+        }
+
+        private var aimText: String {
+            guard let report = snapshot.report else { return dim("--") }
+            return Format.celsius(report.aimCelsius)
+        }
+
+        private var fansText: String {
+            guard let fans = snapshot.report?.readings.fans else { return dim("--") }
+            guard let rpm = fans.fastestRPM else { return dim("none") }
+            guard rpm > 0 else { return terminal.paint("off", 32) }
+            let text = "\(Int(rpm.rounded())) rpm"
+            let busy = ChassisController().fansAreLimiting(fans.load)
+            return busy ? terminal.paint(text, 33) : text
         }
 
         private var powerText: String {
@@ -206,8 +244,11 @@ enum DashboardRenderer {
             return TextLayout.width(line) <= width ? line : TextLayout.truncate(join(compact), to: width)
         }
 
-        private func temperatureColour(_ celsius: Double) -> Int {
-            celsius < snapshot.target - 5 ? 36 : (celsius <= snapshot.target + 2 ? 33 : 31)
+        /// Cyan while well below target, yellow near it, red above it. The chassis
+        /// moves slowly, so its bands are narrower.
+        private func targetColour(_ celsius: Double) -> Int {
+            let (below, above) = snapshot.mode == .chassis ? (2.0, 0.5) : (5.0, 2.0)
+            return celsius < snapshot.target - below ? 36 : (celsius <= snapshot.target + above ? 33 : 31)
         }
     }
 }

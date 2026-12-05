@@ -6,6 +6,7 @@ public enum AbortReason: Sendable, Equatable, CustomStringConvertible {
     case cpuTooHot(celsius: Double)
     case batteryTooHot(celsius: Double)
     case sensorFailure
+    case chassisSensorUnavailable
 
     public var description: String {
         switch self {
@@ -23,6 +24,8 @@ public enum AbortReason: Sendable, Equatable, CustomStringConvertible {
             "Battery reached \(Self.format(celsius)) — protecting battery health."
         case .sensorFailure:
             "Temperature sensors stopped responding."
+        case .chassisSensorUnavailable:
+            "Chassis mode needs a battery temperature sensor, and none was found. Use --mode cpu."
         }
     }
 
