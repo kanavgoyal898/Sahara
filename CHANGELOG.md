@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- README: Homebrew 7+ needs `brew trust --formula kanavgoyal898/sahara/sahara`
+  before installing from the tap.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
