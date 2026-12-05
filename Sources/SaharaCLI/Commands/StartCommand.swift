@@ -5,8 +5,15 @@ import SaharaCore
 struct StartCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "start",
-        abstract: "Start warming. Press Ctrl-C to stop at any time.",
+        abstract: "Start warming.",
         discussion: """
+            In a terminal, running with no options opens a short setup menu, and the
+            session shows a live dashboard you can control with the keyboard:
+              up/down   nudge the target by 1 °C
+              1 2 3     switch to cozy, warm or toasty
+              p         pause or resume
+              q         stop (Ctrl-C works too)
+
             Presets target these CPU die temperatures:
               cozy    \(Int(Preset.cozy.targetCelsius)) °C
               warm    \(Int(Preset.warm.targetCelsius)) °C
@@ -16,8 +23,11 @@ struct StartCommand: ParsableCommand {
             """
     )
 
+    static let defaultPreset = Preset.cozy
+    static let defaultDuration = "30m"
+
     @Option(name: .shortAndLong, help: "Warmth level: \(Preset.allCases.map(\.rawValue).joined(separator: ", ")).")
-    var preset: Preset = .cozy
+    var preset: Preset?
 
     @Option(
         name: .shortAndLong,
@@ -26,8 +36,8 @@ struct StartCommand: ParsableCommand {
     )
     var target: Double?
 
-    @Option(name: .shortAndLong, help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h).")
-    var duration: String = "30m"
+    @Option(name: .shortAndLong, help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 30m.")
+    var duration: String?
 
     @Option(name: .shortAndLong, help: "Worker threads (default: all cores but two).")
     var cores: Int?
@@ -38,11 +48,16 @@ struct StartCommand: ParsableCommand {
     @Flag(help: "Allow running while Low Power Mode is on.")
     var allowLowPower = false
 
+    @Flag(help: "Skip the setup menu and live dashboard; print plain progress lines.")
+    var noInteractive = false
+
     func validate() throws {
-        do {
-            _ = try SessionDuration.parse(duration)
-        } catch {
-            throw ValidationError(error.description)
+        if let duration {
+            do {
+                _ = try SessionDuration.parse(duration)
+            } catch {
+                throw ValidationError(error.description)
+            }
         }
         if let cores {
             let available = ProcessInfo.processInfo.activeProcessorCount
@@ -57,10 +72,20 @@ struct StartCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
-        let seconds = try SessionDuration.parse(duration)
+        let interactive = !noInteractive && RawTerminal.isAvailable
+        let limits = SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
+        let workers = cores ?? LoadGenerator.defaultWorkerCount
 
-        var targetCelsius = preset.targetCelsius
-        var label = preset.rawValue
+        // Refuse before asking any questions if it can't run anyway.
+        let probe = makeSession(target: Self.defaultPreset.targetCelsius, duration: 60, limits: limits, workers: 1)
+        let initial = probe.sample()
+        if case .abort(let reason) = SafetyPolicy(limits: limits).evaluate(initial) {
+            terminal.error("Not starting: \(reason)")
+            throw ExitCode(2)
+        }
+
+        var targetCelsius = (preset ?? Self.defaultPreset).targetCelsius
+        var seconds = try SessionDuration.parse(duration ?? Self.defaultDuration)
         if let target {
             let (clamped, wasClamped) = SafetyLimits.clampTarget(target)
             if wasClamped {
@@ -68,42 +93,86 @@ struct StartCommand: ParsableCommand {
                     "Target \(Format.celsius(target)) is outside the safe range; using \(Format.celsius(clamped)).")
             }
             targetCelsius = clamped
-            label = "custom"
         }
 
-        let workers = cores ?? LoadGenerator.defaultWorkerCount
-        let session = HeatSession(
-            config: SessionConfig(
-                targetCelsius: targetCelsius,
-                duration: seconds,
-                limits: SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
-            ),
+        let usesWizard = interactive && preset == nil && target == nil && duration == nil
+        if usesWizard {
+            guard let choice = SetupWizard(terminal: terminal).run(currentCelsius: initial.cpuCelsius) else {
+                terminal.line("Cancelled.")
+                return
+            }
+            targetCelsius = choice.targetCelsius
+            seconds = choice.duration
+        }
+
+        let session = makeSession(target: targetCelsius, duration: seconds, limits: limits, workers: workers)
+        let control = SessionControl(targetCelsius: targetCelsius)
+        let summary =
+            interactive
+            ? runWithDashboard(session, control: control, workers: workers, terminal: terminal)
+            : runWithLog(session, control: control, seconds: seconds, workers: workers, terminal: terminal)
+
+        terminal.line(Format.summary(summary))
+        if case .aborted = summary.outcome {
+            throw ExitCode(3)
+        }
+    }
+
+    private func makeSession(target: Double, duration: Double, limits: SafetyLimits, workers: Int) -> HeatSession {
+        HeatSession(
+            config: SessionConfig(targetCelsius: target, duration: duration, limits: limits),
             temperatures: HIDTemperatureSource(),
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),
             load: LoadGenerator(workerCount: workers)
         )
+    }
 
-        if case .abort(let reason) = session.preflight() {
-            terminal.error("Not starting: \(reason)")
-            throw ExitCode(2)
+    private func runWithDashboard(
+        _ session: HeatSession, control: SessionControl, workers: Int, terminal: Terminal
+    ) -> SessionSummary {
+        let dashboard = Dashboard(terminal: terminal, control: control, workers: workers)
+        let cleanUp: @Sendable () -> Void = {
+            Screen.write(Screen.leaveAlternate)
+            RawTerminal.restore()
         }
 
+        RawTerminal.enable(keepSignals: true)
+        Screen.write(Screen.enterAlternate)
+        defer { cleanUp() }
+
+        let interrupt = InterruptMonitor(
+            onInterrupt: {
+                control.requestStop()
+                dashboard.flash("Stopping...")
+            },
+            beforeForceExit: cleanUp
+        )
+        let keys = KeyReader { key in
+            guard let command = KeyCommand(key) else { return }
+            dashboard.flash(command.apply(to: control))
+        }
+        defer {
+            keys.stop()
+            withExtendedLifetime(interrupt) {}
+        }
+
+        dashboard.flash("Warming up...")
+        return session.run(control: control, onTick: dashboard.update)
+    }
+
+    private func runWithLog(
+        _ session: HeatSession, control: SessionControl, seconds: Double, workers: Int, terminal: Terminal
+    ) -> SessionSummary {
+        let label = Dashboard.label(forTarget: control.targetCelsius)
         terminal.line(
-            "Sahara \(label) → \(Format.celsius(targetCelsius)) for \(Format.clock(seconds)) on \(workers) cores. Ctrl-C to stop."
+            "Sahara \(label) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) on \(Format.cores(workers)). Ctrl-C to stop."
         )
-
-        let interrupt = InterruptMonitor()
+        let interrupt = InterruptMonitor(onInterrupt: { control.requestStop() })
         let view = LiveView(terminal: terminal, label: label)
-        let summary = session.run(
-            shouldStop: { interrupt.isTriggered },
-            onTick: { view.render($0) }
-        )
+        defer { withExtendedLifetime(interrupt) {} }
+        let summary = session.run(control: control, onTick: view.render)
         view.finish()
-        terminal.line(Format.summary(summary))
-
-        if case .aborted = summary.outcome {
-            throw ExitCode(3)
-        }
+        return summary
     }
 }

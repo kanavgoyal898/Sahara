@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- Live full-screen dashboard with a temperature sparkline, effort gauge, battery,
+  thermal state and time left.
+- Keyboard controls while running: adjust target, switch preset, pause/resume, quit.
+- Setup menu when `sahara` is run with no options in a terminal.
+- `--no-interactive` for plain output; used automatically when not on a terminal.
+- `SessionControl` in SaharaCore for live target, pause and stop changes.
+
 ### Changed
 - Removed all emojis from CLI output and documentation; warnings and errors are
   now prefixed with `warning:` and `error:`.

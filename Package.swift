@@ -36,5 +36,9 @@ let package = Package(
             name: "SaharaCoreTests",
             dependencies: ["SaharaCore"]
         ),
+        .testTarget(
+            name: "SaharaCLITests",
+            dependencies: ["SaharaCLI"]
+        ),
     ]
 )

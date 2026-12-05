@@ -12,6 +12,22 @@ enum Format {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
     }
 
+    /// Right-aligns an integer in a field of `width` characters.
+    static func padded(_ value: Int, width: Int) -> String {
+        let text = String(value)
+        return String(repeating: " ", count: max(0, width - text.count)) + text
+    }
+
+    static func cores(_ count: Int) -> String {
+        count == 1 ? "1 core" : "\(count) cores"
+    }
+
+    static func power(_ power: PowerStatus) -> String {
+        let source = power.isOnAC ? "AC adapter" : "battery"
+        guard let percent = power.batteryPercent else { return source }
+        return "\(source), \(percent)% charged"
+    }
+
     static func summary(_ summary: SessionSummary) -> String {
         let headline: String
         switch summary.outcome {

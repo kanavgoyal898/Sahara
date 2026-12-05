@@ -7,9 +7,16 @@ puts a gentle, closed-loop load on your CPU to warm the chassis up — and watch
 temperatures the whole time so it never overheats your Mac.
 
 ```
-$ sahara start --preset warm
-Sahara warm → 72.0 °C for 30:00 on 9 cores. Ctrl-C to stop.
-warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  battery 33.1 °C  24:10 left  [nominal]
+Sahara  warm    running
+
+  CPU       71.4 °C    target 72.0 °C
+  History   ▃▃▄▄▄▅▅▅▆▆▆▆▇▇▇▇▇▇▇▇  last minute
+  Effort    ▕█████████████████░░░░░░░░░░░░░▏  58%    9 cores
+  Battery   33.1 °C    AC adapter, 100% charged
+  Thermal   nominal
+  Time      24:10 left of 30:00
+
+  ↑/↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
 ```
 
 ## Install
@@ -26,15 +33,27 @@ cp .build/release/sahara /usr/local/bin/   # or anywhere on your PATH
 ## Usage
 
 ```sh
-sahara                         # same as `sahara start` — cozy preset, 30 minutes
+sahara                         # setup menu, then the live dashboard
 sahara start --preset toasty   # cozy (65 °C) · warm (72 °C) · toasty (80 °C)
 sahara start --target 70 -d 1h # custom CPU target (40–85 °C) and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
+sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
-Press **Ctrl-C** to stop at any time. Sahara winds the load down and prints a summary.
+Running `sahara` with no options in a terminal opens a short menu to pick warmth
+and duration. Passing any of `--preset`, `--target` or `--duration` skips it.
+
+While a session runs, the dashboard responds to these keys:
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` (or `+` / `-`) | Raise or lower the target by 1 °C, within the safe range |
+| `1` `2` `3` | Switch to cozy, warm or toasty |
+| `p` or space | Pause or resume heating |
+| `q`, Esc or Ctrl-C | Stop. Sahara winds the load down and prints a summary |
+
 Press Ctrl-C a second time to exit immediately.
 
 | Exit code | Meaning                                    |
