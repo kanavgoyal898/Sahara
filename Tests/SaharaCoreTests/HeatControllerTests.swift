@@ -18,11 +18,28 @@ struct HeatControllerTests {
         #expect(duty == 1)
     }
 
-    @Test func dropsToZeroImmediatelyAtTarget() {
+    @Test func backsOffSmoothlyJustAboveTarget() {
         var controller = HeatController()
-        for _ in 0..<20 { _ = controller.update(target: 70, current: 40, dt: 1, maxDuty: 1) }
-        #expect(controller.update(target: 70, current: 70, dt: 1, maxDuty: 1) == 0)
-        #expect(controller.update(target: 70, current: 75, dt: 1, maxDuty: 1) == 0)
+        var duty = 0.0
+        for _ in 0..<120 { duty = controller.update(target: 70, current: 69, dt: 1, maxDuty: 1) }
+        let above = controller.update(target: 70, current: 71, dt: 1, maxDuty: 1)
+        #expect(above < duty)
+        #expect(above > 0)  // no bang-bang drop to zero
+    }
+
+    @Test func cutsHeatingEntirelyWellAboveTarget() {
+        var controller = HeatController()
+        for _ in 0..<120 { _ = controller.update(target: 70, current: 60, dt: 1, maxDuty: 1) }
+        #expect(controller.update(target: 70, current: 73, dt: 1, maxDuty: 1) == 0)
+        #expect(controller.update(target: 70, current: 80, dt: 1, maxDuty: 1) == 0)
+    }
+
+    @Test func coolsDownWhenStuckAboveTarget() {
+        var controller = HeatController()
+        for _ in 0..<120 { _ = controller.update(target: 70, current: 60, dt: 1, maxDuty: 1) }
+        var duty = 1.0
+        for _ in 0..<120 { duty = controller.update(target: 70, current: 72, dt: 1, maxDuty: 1) }
+        #expect(duty == 0)
     }
 
     @Test func neverExceedsSafetyCap() {
