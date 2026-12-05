@@ -9,16 +9,20 @@ puts a gentle, closed-loop load on your CPU to warm the chassis up — and watch
 temperatures the whole time so it never overheats your Mac.
 
 ```
-Sahara  warm    running
-
-  CPU       71.4 °C    target 72.0 °C
-  History   ▃▃▄▄▄▅▅▅▆▆▆▆▇▇▇▇▇▇▇▇  last minute
-  Effort    ▕█████████████████░░░░░░░░░░░░░▏  58%    9 cores
-  Battery   33.1 °C    AC adapter, 100% charged
-  Thermal   nominal
-  Time      24:10 left of 30:00
-
-  ↑/↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
+╭─ Sahara ──────────────────────────────────────────────────── warm · running ─╮
+│                                                                              │
+│ CPU        71.4 °C                    Target   72.0 °C                       │
+│ History    ▁▁▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ │
+│            last 65 s                                       60.2 °C – 71.4 °C │
+│                                                                              │
+│ Effort     ███████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░  58% │
+│                                                                              │
+│ Battery    33.1 °C                    Power    AC 100%                       │
+│ Thermal    nominal                    Cores    9                             │
+│ Time left  24:10                      Session  30:00                         │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
 ```
 
 ## Install

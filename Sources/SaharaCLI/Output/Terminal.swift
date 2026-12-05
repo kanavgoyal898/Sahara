@@ -2,7 +2,11 @@ import Foundation
 
 /// Minimal terminal output helpers; colour and in-place redraw only on a TTY.
 struct Terminal {
-    let isInteractive = isatty(STDOUT_FILENO) != 0
+    let isInteractive: Bool
+
+    init(isInteractive: Bool = isatty(STDOUT_FILENO) != 0) {
+        self.isInteractive = isInteractive
+    }
 
     func line(_ text: String) {
         print(text)

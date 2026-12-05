@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Redesigned the live dashboard: a bordered box that fits the terminal (44–80
+  columns), full-width history graph and effort gauge, an aligned two-column
+  layout, and the session state in the title bar. Narrow terminals get a compact
+  view, and resizing redraws cleanly.
+
 ### Fixed
 - README: Homebrew 7+ needs `brew trust --formula kanavgoyal898/sahara/sahara`
   before installing from the tap.
