@@ -1,4 +1,5 @@
 import ArgumentParser
+import Foundation
 import SaharaCore
 
 struct Status: ParsableCommand {
@@ -73,5 +74,3 @@ struct Status: ParsableCommand {
         return "\(source), \(percent)% charged"
     }
 }
-
-import Foundation  // localizedStandardCompare, padding

@@ -1,3 +1,4 @@
+import Foundation
 import SaharaCore
 
 /// Renders session progress: a single in-place status line on a TTY,
@@ -61,5 +62,3 @@ final class LiveView {
         String(repeating: " ", count: max(0, 3 - String(value).count)) + String(value)
     }
 }
-
-import Foundation  // fflush
