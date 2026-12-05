@@ -39,8 +39,13 @@ The script downloads the latest release, verifies its SHA-256 checksum, and inst
 
 ```sh
 brew tap kanavgoyal898/sahara https://github.com/kanavgoyal898/Sahara
+brew trust --formula kanavgoyal898/sahara/sahara
 brew install sahara
 ```
+
+Homebrew 7 and later only load formulae from third-party taps after you trust
+them; the `brew trust` line trusts just this one formula. Skip it on older
+Homebrew versions, which don't have the command.
 
 **From source** (needs Swift 6 / Xcode 16 or newer):
 

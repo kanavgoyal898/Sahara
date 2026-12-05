@@ -5,5 +5,6 @@ release workflow each time a `v*` tag is pushed. Don't edit it by hand.
 
 ```sh
 brew tap kanavgoyal898/sahara https://github.com/kanavgoyal898/Sahara
+brew trust --formula kanavgoyal898/sahara/sahara   # Homebrew 7+
 brew install sahara
 ```
