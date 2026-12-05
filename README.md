@@ -1,6 +1,6 @@
 # Sahara
 
-![Pixel-art campfire glowing in the dark](docs/assets/banner.jpg)
+<img src="docs/assets/banner.jpg" alt="Pixel-art campfire glowing in the dark" width="100%">
 
 [![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
 
