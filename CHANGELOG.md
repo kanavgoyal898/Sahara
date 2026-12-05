@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-05
+
+### Added
+- `sahara start` with `cozy` / `warm` / `toasty` presets, custom targets (40–85 °C),
+  durations (10 s–2 h), configurable worker count, and a live status line.
+- `sahara status` showing CPU and battery temperatures, thermal pressure, power,
+  readiness and raw sensors.
+- Apple Silicon temperature reading via IOHID without root.
+- Layered safety: PI control toward target, emergency stops (CPU 95 °C, battery 40 °C,
+  serious/critical thermal pressure), sensor fail-safe, battery and Low Power Mode
+  guards, time limits, and a load watchdog.
+- GitHub Actions CI on macOS.
+
+[0.1.0]: https://github.com/kanavgoyal898/sahara/releases/tag/v0.1.0

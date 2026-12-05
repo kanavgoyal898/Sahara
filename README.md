@@ -1,0 +1,100 @@
+# 🏜️ Sahara
+
+[![CI](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml)
+
+**A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
+puts a gentle, closed-loop load on your CPU to warm the chassis up — and watches the
+temperatures the whole time so it never overheats your Mac.
+
+```
+$ sahara start --preset warm
+🏜️  Sahara ☕️ warm → 72.0 °C for 30:00 on 9 cores. Ctrl-C to stop.
+☕️ warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  🔋 33.1 °C  ⏱ 24:10 left  [nominal]
+```
+
+## Install
+
+Requires macOS 13+ and Swift 6 (Xcode 16 or newer).
+
+```sh
+git clone https://github.com/kanavgoyal898/sahara.git
+cd sahara
+swift build -c release
+cp .build/release/sahara /usr/local/bin/   # or anywhere on your PATH
+```
+
+## Usage
+
+```sh
+sahara                         # same as `sahara start` — cozy preset, 30 minutes
+sahara start --preset toasty   # cozy (65 °C) · warm (72 °C) · toasty (80 °C)
+sahara start --target 70 -d 1h # custom CPU target (40–85 °C) and duration (10s–2h)
+sahara start --cores 4         # fewer worker threads = gentler, quieter
+sahara status                  # temperatures, thermal pressure, power, readiness
+sahara status --sensors        # every raw temperature sensor
+```
+
+Press **Ctrl-C** to stop at any time. Sahara winds the load down and prints a summary.
+Press Ctrl-C a second time to exit immediately.
+
+| Exit code | Meaning                                    |
+|-----------|--------------------------------------------|
+| `0`       | Finished, or you stopped it                |
+| `2`       | Refused to start (a safety check failed)   |
+| `3`       | Stopped mid-session by a safety check      |
+| `64`      | Invalid arguments                          |
+
+## Safety
+
+Several independent safety layers sit between Sahara and your hardware. Any one of
+them can stop the heating.
+
+| Layer | Behaviour |
+|-------|-----------|
+| **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
+| **Target ceiling** | Targets are clamped to 40–85 °C. Apple Silicon is designed to run up to about 100 °C, so even the ceiling leaves wide headroom. |
+| **Emergency stop** | Stops if any CPU die sensor reaches 95 °C or the battery reaches 40 °C. |
+| **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
+| **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
+| **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
+| **Time limit** | Defaults to 30 minutes; the maximum is 2 hours. |
+| **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
+| **Stays usable** | By default two cores stay free, and workers run at utility QoS so your apps come first. |
+
+## How it works
+
+```
+ ┌──────────── every second ────────────┐
+ │ sensors ──► safety policy ──► PI controller ──► load generator
+ │ (IOHID,      (abort / cap)     (duty 0…1)        (N threads: spin
+ │  thermal state, power)                            duty×100 ms, sleep rest)
+ └──────────────────────────────────────┘
+```
+
+* **`SaharaCore`** holds all of the logic behind small protocols (`TemperatureSource`,
+  `SystemStateProvider`, `PowerProvider`, `LoadSink`, `SessionClock`), so it can be
+  tested with mocks.
+* **`CIOHID`** is a tiny C shim over the IOHID event system. It reads Apple Silicon
+  die and battery sensors **without `sudo`**.
+* **`sahara`** is the CLI, built on
+  [swift-argument-parser](https://github.com/apple/swift-argument-parser).
+
+> **Note:** reading temperatures relies on private IOKit symbols, which is the same
+> approach used by popular menu-bar monitors. If a future macOS removes them, Sahara
+> falls back to thermal-pressure-only mode with reduced effort.
+
+## Development
+
+```sh
+swift build
+swift test
+swift run sahara status
+```
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI
+builds with warnings treated as errors and runs the test suite on every push and
+pull request.
+
+## License
+
+[MIT](LICENSE)
