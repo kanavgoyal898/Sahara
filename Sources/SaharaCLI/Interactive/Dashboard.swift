@@ -16,6 +16,7 @@ final class Dashboard: @unchecked Sendable {
     private var report: TickReport?
     private var history: [Double] = []
     private var message: (text: String, expires: Date)?
+    private var isClosed = false
 
     init(terminal: Terminal, control: SessionControl, workers: Int) {
         self.terminal = terminal
@@ -42,9 +43,15 @@ final class Dashboard: @unchecked Sendable {
         }
     }
 
+    /// Stops all further drawing. Call before leaving the alternate screen.
+    func close() {
+        lock.withLock { isClosed = true }
+    }
+
     // MARK: - Drawing (caller holds the lock)
 
     private func draw() {
+        guard !isClosed else { return }
         Screen.write(
             Screen.home + frame().map { $0 + Screen.clearToEndOfLine }.joined(separator: "\n")
                 + Screen.clearToEndOfScreen)

@@ -1,3 +1,4 @@
+import Foundation
 import SaharaCore
 
 /// Asks how warm and for how long, when `sahara` is run with no options.
@@ -16,11 +17,21 @@ struct SetupWizard {
     /// Returns the user's choice, or `nil` if they cancelled.
     /// - Parameter currentCelsius: Current CPU temperature, shown for context.
     func run(currentCelsius: Double?) -> Choice? {
-        RawTerminal.enable(keepSignals: false)
-        Screen.write(Screen.hideCursor)
-        defer {
+        let restore: @Sendable () -> Void = {
             Screen.write(Screen.showCursor)
             RawTerminal.restore()
+        }
+        RawTerminal.enable(keepSignals: false)
+        Screen.write(Screen.hideCursor)
+        // Ctrl-C arrives as a key here, but SIGTERM/SIGHUP (a closed tab, `kill`)
+        // must not leave the terminal without echo or a cursor.
+        let interrupt = InterruptMonitor(onInterrupt: {
+            restore()
+            _exit(130)
+        })
+        defer {
+            restore()
+            withExtendedLifetime(interrupt) {}
         }
 
         let menu = Menu(terminal: terminal)

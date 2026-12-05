@@ -141,4 +141,21 @@ struct HeatSessionTests {
         let summary = makeSession(temps: ScriptedTemperatures(cpu: [60, 97])).run(control: control)
         #expect(summary.outcome == .aborted(.cpuTooHot(celsius: 97)))
     }
+
+    @Test func pausedTimeDoesNotLowerAverageEffort() {
+        let control = SessionControl(targetCelsius: 80)
+        var ticks = 0
+        var heatingDuties: [Double] = []
+        let summary = makeSession(temps: ScriptedTemperatures(cpu: [40]), duration: 20).run(
+            control: control,
+            onTick: { report in
+                ticks += 1
+                if !report.isPaused { heatingDuties.append(report.duty) }
+                if ticks == 10 { control.togglePause() }
+            }
+        )
+        let expected = heatingDuties.reduce(0, +) / Double(heatingDuties.count)
+        #expect(abs(summary.averageDuty - expected) < 1e-9)
+        #expect(summary.averageDuty > 0.4)
+    }
 }

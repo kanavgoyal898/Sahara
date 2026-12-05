@@ -106,11 +106,20 @@ struct StartCommand: ParsableCommand {
         }
 
         let session = makeSession(target: targetCelsius, duration: seconds, limits: limits, workers: workers)
+        // Check again right before generating load: conditions may have changed
+        // while the setup menu was open.
+        if case .abort(let reason) = session.preflight() {
+            terminal.error("Not starting: \(reason)")
+            throw ExitCode(2)
+        }
+
+        let label = target != nil ? "custom" : Dashboard.label(forTarget: targetCelsius)
         let control = SessionControl(targetCelsius: targetCelsius)
         let summary =
             interactive
             ? runWithDashboard(session, control: control, workers: workers, terminal: terminal)
-            : runWithLog(session, control: control, seconds: seconds, workers: workers, terminal: terminal)
+            : runWithLog(
+                session, control: control, label: label, seconds: seconds, workers: workers, terminal: terminal)
 
         terminal.line(Format.summary(summary))
         if case .aborted = summary.outcome {
@@ -133,6 +142,7 @@ struct StartCommand: ParsableCommand {
     ) -> SessionSummary {
         let dashboard = Dashboard(terminal: terminal, control: control, workers: workers)
         let cleanUp: @Sendable () -> Void = {
+            dashboard.close()  // No late redraws onto the normal screen.
             Screen.write(Screen.leaveAlternate)
             RawTerminal.restore()
         }
@@ -162,9 +172,9 @@ struct StartCommand: ParsableCommand {
     }
 
     private func runWithLog(
-        _ session: HeatSession, control: SessionControl, seconds: Double, workers: Int, terminal: Terminal
+        _ session: HeatSession, control: SessionControl, label: String, seconds: Double, workers: Int,
+        terminal: Terminal
     ) -> SessionSummary {
-        let label = Dashboard.label(forTarget: control.targetCelsius)
         terminal.line(
             "Sahara \(label) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) on \(Format.cores(workers)). Ctrl-C to stop."
         )

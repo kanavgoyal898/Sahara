@@ -29,7 +29,11 @@ struct Menu {
 
         draw()
         while true {
-            for key in RawTerminal.readKeys() {
+            guard let keys = RawTerminal.readKeys() else {
+                Screen.write("\n")
+                return nil  // Input closed: treat as cancel.
+            }
+            for key in keys {
                 switch key {
                 case .up, .left, .character("k"):
                     selected = (selected - 1 + options.count) % options.count
@@ -68,7 +72,11 @@ struct Menu {
 
         draw()
         while true {
-            for key in RawTerminal.readKeys() {
+            guard let keys = RawTerminal.readKeys() else {
+                Screen.write("\n")
+                return nil  // Input closed: treat as cancel.
+            }
+            for key in keys {
                 switch key {
                 case .up, .right, .character("+"), .character("="):
                     value = min(value + step, range.upperBound)

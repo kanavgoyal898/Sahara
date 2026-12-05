@@ -43,12 +43,38 @@ enum RawTerminal {
         }
     }
 
-    /// Blocks until at least one key is pressed.
-    static func readKeys() -> [Key] {
-        var buffer = [UInt8](repeating: 0, count: 32)
-        let count = read(STDIN_FILENO, &buffer, buffer.count)
-        guard count > 0 else { return [] }
-        return Key.parse(Array(buffer[0..<count]))
+    /// How long to wait for the rest of a split escape sequence.
+    static let escapeTimeoutMilliseconds: Int32 = 50
+
+    /// Blocks until input arrives and returns the keys it contains.
+    ///
+    /// Returns `nil` at end of input or on a read error. An empty array means
+    /// bytes arrived but none were recognised; callers should keep reading.
+    /// If the input ends partway through an escape sequence (for example an
+    /// arrow key split across packets over SSH), waits briefly for the rest so
+    /// it isn't mistaken for a lone Escape.
+    static func readKeys() -> [Key]? {
+        guard var bytes = readChunk() else { return nil }
+        while Key.endsWithIncompleteEscape(bytes), waitForInput(milliseconds: escapeTimeoutMilliseconds) {
+            guard let more = readChunk() else { break }
+            bytes += more
+        }
+        return Key.parse(bytes)
+    }
+
+    private static func readChunk() -> [UInt8]? {
+        var buffer = [UInt8](repeating: 0, count: 64)
+        while true {
+            let count = read(STDIN_FILENO, &buffer, buffer.count)
+            if count > 0 { return Array(buffer[0..<count]) }
+            if count < 0 && errno == EINTR { continue }
+            return nil
+        }
+    }
+
+    private static func waitForInput(milliseconds: Int32) -> Bool {
+        var descriptor = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+        return poll(&descriptor, 1, milliseconds) > 0
     }
 }
 

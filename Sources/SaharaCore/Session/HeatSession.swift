@@ -3,6 +3,8 @@
 ///
 /// A `SessionControl` lets another thread change the target, pause, or stop
 /// while the session runs. Safety rules are evaluated on every tick, paused or not.
+/// The session timer keeps running while paused, so a session never lasts longer
+/// than its configured duration; paused time doesn't count toward average effort.
 public final class HeatSession {
     private let config: SessionConfig
     private let temperatures: any TemperatureSource
@@ -74,6 +76,7 @@ public final class HeatSession {
         var last: Double?
         var dutyTotal = 0.0
         var ticks = 0
+        var heatingTicks = 0
         var lastTick = start
         var outcome = SessionOutcome.completed
 
@@ -122,7 +125,10 @@ public final class HeatSession {
                         target: target, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
                 }
                 load.setDuty(duty)  // Also refreshes the load watchdog while paused.
-                dutyTotal += duty
+                if !isPaused {
+                    dutyTotal += duty
+                    heatingTicks += 1
+                }
                 ticks += 1
                 lastTick = now
                 onTick(
@@ -153,7 +159,7 @@ public final class HeatSession {
             startCelsius: startCelsius,
             peakCelsius: peak,
             endCelsius: last,
-            averageDuty: ticks == 0 ? 0 : dutyTotal / Double(ticks)
+            averageDuty: heatingTicks == 0 ? 0 : dutyTotal / Double(heatingTicks)
         )
     }
 }

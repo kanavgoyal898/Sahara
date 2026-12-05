@@ -73,7 +73,7 @@ While a session runs, the dashboard responds to these keys:
 |-----|--------|
 | `↑` / `↓` (or `+` / `-`) | Raise or lower the target by 1 °C, within the safe range |
 | `1` `2` `3` | Switch to cozy, warm or toasty |
-| `p` or space | Pause or resume heating |
+| `p` or space | Pause or resume heating (the session timer keeps running) |
 | `q`, Esc or Ctrl-C | Stop. Sahara winds the load down and prints a summary |
 
 Press Ctrl-C a second time to exit immediately.

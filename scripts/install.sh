@@ -46,7 +46,8 @@ else
 fi
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT INT TERM
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 130' INT TERM
 
 say "Downloading Sahara ${version}..."
 curl -fsSL -o "${tmp}/${archive}" "${download}/${archive}" || fail "Download failed: ${download}/${archive}"

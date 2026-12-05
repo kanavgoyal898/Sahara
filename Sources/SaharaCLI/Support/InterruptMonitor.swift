@@ -37,5 +37,8 @@ final class InterruptMonitor: @unchecked Sendable {
 
     deinit {
         sources.forEach { $0.cancel() }
+        for sig in [SIGINT, SIGTERM, SIGHUP] {
+            signal(sig, SIG_DFL)
+        }
     }
 }

@@ -11,8 +11,7 @@ final class KeyReader: Sendable {
     init(handler: @escaping @Sendable (Key) -> Void) {
         let thread = Thread { [isStopped] in
             while !isStopped.withLock({ $0 }) {
-                let keys = RawTerminal.readKeys()
-                if keys.isEmpty { return }  // EOF or error.
+                guard let keys = RawTerminal.readKeys() else { return }  // EOF or error.
                 for key in keys where !isStopped.withLock({ $0 }) {
                     handler(key)
                 }
