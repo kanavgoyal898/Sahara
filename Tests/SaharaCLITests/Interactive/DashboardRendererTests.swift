@@ -1,0 +1,106 @@
+import SaharaCore
+import Testing
+
+@testable import SaharaCLI
+
+@Suite("Dashboard layout")
+struct DashboardRendererTests {
+    static func report(
+        cpu: Double? = 71.4, duty: Double = 0.58, maxDuty: Double = 1, warning: String? = nil
+    ) -> TickReport {
+        TickReport(
+            elapsed: 350, remaining: 1450, duration: 1800, target: 72,
+            readings: Readings(
+                cpuCelsius: cpu, batteryCelsius: 33.1, thermalLevel: .nominal, isLowPowerModeEnabled: false,
+                power: PowerStatus(isOnAC: true, batteryPercent: 100)),
+            duty: duty, maxDuty: maxDuty, isPaused: false, warning: warning)
+    }
+
+    static let states: [DashboardSnapshot] = [
+        // Before the first tick.
+        DashboardSnapshot(
+            target: 65, isPaused: false, isStopping: false, workers: 9, report: nil, history: [],
+            message: "Warming up..."),
+        // Running with a full history.
+        DashboardSnapshot(
+            target: 72, isPaused: false, isStopping: false, workers: 9, report: report(),
+            history: (0..<200).map { 60 + Double($0 % 13) }, message: nil),
+        // Paused, custom target, short history.
+        DashboardSnapshot(
+            target: 73, isPaused: true, isStopping: false, workers: 1, report: report(duty: 0),
+            history: [60, 61, 62], message: "Paused. Press p to resume."),
+        // Stopping with a long warning and no CPU sensor.
+        DashboardSnapshot(
+            target: 85, isPaused: false, isStopping: true, workers: 12,
+            report: report(
+                cpu: nil, duty: 1, maxDuty: 0.4,
+                warning: String(repeating: "no CPU temperature, limited to 40% ", count: 5)),
+            history: [], message: nil),
+    ]
+
+    @Test(arguments: [44, 60, 80, 120, 200], [false, true])
+    func everyBoxLineHasTheSameWidth(columns: Int, colours: Bool) {
+        let terminal = Terminal(isInteractive: colours)
+        let expected = min(columns, DashboardRenderer.maximumBoxWidth)
+        for state in Self.states {
+            let lines = DashboardRenderer.render(
+                state, size: TerminalSize(columns: columns, rows: 40), terminal: terminal)
+            let box = lines.dropLast()  // The key hints sit below the box.
+            for line in box {
+                #expect(TextLayout.width(line) == expected, "\(TextLayout.width(line)) != \(expected): \(line)")
+            }
+            #expect(TextLayout.width(lines.last ?? "") <= expected)
+            #expect(box.first?.contains("╭") == true && box.last?.contains("╰") == true)
+        }
+    }
+
+    @Test(arguments: [6, 10, 30, 43])
+    func narrowTerminalsGetCompactLinesThatFit(columns: Int) {
+        for state in Self.states {
+            let lines = DashboardRenderer.render(
+                state, size: TerminalSize(columns: columns, rows: 40), terminal: Terminal(isInteractive: true))
+            #expect(lines.allSatisfy { TextLayout.width($0) <= columns })
+            #expect(lines.last?.contains("quit") == true)  // Key hints are never cut off.
+            #expect(!lines.joined().contains("╭"))
+        }
+    }
+
+    @Test func neverDrawsMoreLinesThanTheTerminalHas() {
+        let lines = DashboardRenderer.render(
+            Self.states[1], size: TerminalSize(columns: 80, rows: 6), terminal: Terminal(isInteractive: false))
+        #expect(lines.count == 6)
+    }
+
+    @Test func showsStateAndLabelInTheTitleBar() {
+        let terminal = Terminal(isInteractive: false)
+        let size = TerminalSize(columns: 80, rows: 40)
+        #expect(
+            DashboardRenderer.render(Self.states[1], size: size, terminal: terminal)[0].hasSuffix("warm · running ─╮"))
+        #expect(
+            DashboardRenderer.render(Self.states[2], size: size, terminal: terminal)[0].hasSuffix("custom · paused ─╮"))
+    }
+
+    @Test func plainOutputNeverContainsEscapeCodes() {
+        for state in Self.states {
+            for columns in [30, 50, 80] {
+                let lines = DashboardRenderer.render(
+                    state, size: TerminalSize(columns: columns, rows: 40), terminal: Terminal(isInteractive: false))
+                #expect(!lines.joined().contains("\u{1B}"))
+            }
+        }
+    }
+
+    @Test func longNotesAreCutWithAnEllipsis() {
+        let lines = DashboardRenderer.render(
+            Self.states[3], size: TerminalSize(columns: 50, rows: 40), terminal: Terminal(isInteractive: false))
+        #expect(lines.contains { $0.contains("…") })
+    }
+
+    @Test func pausedEffortGaugeIsEmpty() {
+        let lines = DashboardRenderer.render(
+            Self.states[2], size: TerminalSize(columns: 80, rows: 40), terminal: Terminal(isInteractive: false))
+        let effort = lines.first { $0.contains("Effort") } ?? ""
+        #expect(!effort.contains("█"))
+        #expect(effort.contains("0%"))
+    }
+}
