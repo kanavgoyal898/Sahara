@@ -61,9 +61,17 @@ jobs:
 
       - name: Update Homebrew formula on main
         run: |
+          # Generate from the tagged checkout, so this works even if main
+          # doesn't have the script yet (e.g. the tag was pushed before merging).
+          scripts/update-formula.sh "$VERSION" "$SHA256" > "$RUNNER_TEMP/sahara.rb"
           git fetch origin main
           git switch main
-          scripts/update-formula.sh "$VERSION" "$SHA256" > Formula/sahara.rb
+          mkdir -p Formula
+          cp "$RUNNER_TEMP/sahara.rb" Formula/sahara.rb
+          if git diff --quiet -- Formula/sahara.rb && git ls-files --error-unmatch Formula/sahara.rb >/dev/null 2>&1; then
+            echo "Formula already up to date."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/sahara.rb
