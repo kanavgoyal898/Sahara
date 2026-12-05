@@ -1,5 +1,8 @@
 /// Runs the sample → safety → control → load loop until the time is up,
-/// the user interrupts, or a safety rule trips. Load is always stopped on exit.
+/// the user stops it, or a safety rule trips. Load is always stopped on exit.
+///
+/// A `SessionControl` lets another thread change the target, pause, or stop
+/// while the session runs. Safety rules are evaluated on every tick, paused or not.
 public final class HeatSession {
     private let config: SessionConfig
     private let temperatures: any TemperatureSource
@@ -55,10 +58,15 @@ public final class HeatSession {
         policy.evaluate(sample())
     }
 
+    /// Runs the session to completion.
+    /// - Parameters:
+    ///   - control: Live controls. Defaults to one at the configured target.
+    ///   - onTick: Called after each control update, on the calling thread.
     public func run(
-        shouldStop: () -> Bool = { false },
+        control: SessionControl? = nil,
         onTick: (TickReport) -> Void = { _ in }
     ) -> SessionSummary {
+        let control = control ?? SessionControl(targetCelsius: config.targetCelsius)
         let start = clock.now()
         var controller = HeatController()
         var startCelsius: Double?
@@ -76,7 +84,7 @@ public final class HeatSession {
         }
 
         loop: while true {
-            if shouldStop() {
+            if control.isStopRequested {
                 outcome = .interrupted
                 break
             }
@@ -102,9 +110,18 @@ public final class HeatSession {
 
             case .proceed(let maxDuty, let warning):
                 let dt = ticks == 0 ? config.tickInterval : now - lastTick
-                let duty = controller.update(
-                    target: config.targetCelsius, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
-                load.setDuty(duty)
+                let target = control.targetCelsius
+                let isPaused = control.isPaused
+                let duty: Double
+                if isPaused {
+                    // Restart from zero after a pause so the ramp-up limit applies again.
+                    controller.reset()
+                    duty = 0
+                } else {
+                    duty = controller.update(
+                        target: target, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
+                }
+                load.setDuty(duty)  // Also refreshes the load watchdog while paused.
                 dutyTotal += duty
                 ticks += 1
                 lastTick = now
@@ -112,18 +129,20 @@ public final class HeatSession {
                     TickReport(
                         elapsed: elapsed,
                         remaining: config.duration - elapsed,
-                        target: config.targetCelsius,
+                        duration: config.duration,
+                        target: target,
                         readings: readings,
                         duty: duty,
                         maxDuty: maxDuty,
+                        isPaused: isPaused,
                         warning: warning
                     ))
             }
 
-            // Sleep in short slices so Ctrl-C is handled promptly.
+            // Sleep in short slices so stop requests are handled promptly.
             let slices = 10
             for _ in 0..<slices {
-                if shouldStop() { break }
+                if control.isStopRequested { break }
                 clock.sleep(config.tickInterval / Double(slices))
             }
         }
