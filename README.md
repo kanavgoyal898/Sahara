@@ -1,5 +1,7 @@
 # Sahara
 
+![Pixel-art campfire glowing in the dark](docs/assets/banner.jpg)
+
 [![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
 
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
@@ -170,6 +172,7 @@ Sources/
 Tests/
   SaharaCoreTests/   Mirrors SaharaCore, plus TestDoubles/
   SaharaCLITests/    Key parsing, commands, sparkline, formatting
+docs/assets/         Images used in the docs
 Formula/             Homebrew formula (generated on release)
 scripts/             Install, release-notes and formula scripts
 ```
