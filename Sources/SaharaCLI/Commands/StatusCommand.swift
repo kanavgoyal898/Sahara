@@ -33,7 +33,7 @@ struct StatusCommand: ParsableCommand {
         terminal.line("  CPU die      " + describeCPU(snapshot))
         terminal.line("  Battery      " + (snapshot?.battery.map(Format.celsius) ?? "n/a"))
         terminal.line("  Thermal      \(system.thermalLevel)")
-        terminal.line("  Power        " + describePower(power))
+        terminal.line("  Power        " + Format.power(power))
         terminal.line("  Low Power    " + (system.isLowPowerModeEnabled ? "on" : "off"))
 
         let readings = Readings(
@@ -73,11 +73,5 @@ struct StatusCommand: ParsableCommand {
             return "no die sensors (thermal-state-only mode)"
         }
         return "\(Format.celsius(max)) hottest, \(Format.celsius(avg)) average"
-    }
-
-    private func describePower(_ power: PowerStatus) -> String {
-        let source = power.isOnAC ? "AC adapter" : "battery"
-        guard let percent = power.batteryPercent else { return source }
-        return "\(source), \(percent)% charged"
     }
 }

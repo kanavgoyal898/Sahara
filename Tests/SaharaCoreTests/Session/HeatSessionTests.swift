@@ -62,10 +62,14 @@ struct HeatSessionTests {
 
     @Test func stopsPromptlyWhenInterrupted() {
         let load = RecordingLoad()
+        let control = SessionControl(targetCelsius: 70)
         var ticks = 0
         let summary = makeSession(temps: ScriptedTemperatures(cpu: [50]), load: load).run(
-            shouldStop: { ticks >= 3 },
-            onTick: { _ in ticks += 1 }
+            control: control,
+            onTick: { _ in
+                ticks += 1
+                if ticks == 3 { control.requestStop() }
+            }
         )
         #expect(summary.outcome == .interrupted)
         #expect(ticks == 3)
@@ -95,5 +99,63 @@ struct HeatSessionTests {
         let config = SessionConfig(targetCelsius: 200, duration: 99_999)
         #expect(config.targetCelsius == SafetyLimits.targetCeiling)
         #expect(config.duration == SessionDuration.maximum)
+    }
+
+    @Test func pausingDropsLoadToZeroAndResumingRampsUpAgain() {
+        let load = RecordingLoad()
+        let control = SessionControl(targetCelsius: 80)
+        var reports: [TickReport] = []
+        _ = makeSession(temps: ScriptedTemperatures(cpu: [40]), duration: 30, load: load).run(
+            control: control,
+            onTick: { report in
+                reports.append(report)
+                if reports.count == 10 || reports.count == 15 { control.togglePause() }
+            }
+        )
+        let paused = reports[10..<15]
+        #expect(paused.allSatisfy { $0.isPaused && $0.duty == 0 })
+        #expect(reports[9].duty > 0.5)
+        // After resuming, ramp-up starts from zero again.
+        #expect(reports[15].duty <= 0.1 + 1e-9)
+        #expect(!reports[15].isPaused)
+    }
+
+    @Test func liveTargetChangesAreAppliedAndClamped() {
+        let control = SessionControl(targetCelsius: 60)
+        var targets: [Double] = []
+        _ = makeSession(temps: ScriptedTemperatures(cpu: [50]), duration: 5).run(
+            control: control,
+            onTick: { report in
+                targets.append(report.target)
+                control.adjustTarget(by: 20)
+            }
+        )
+        #expect(targets.first == 60)
+        #expect(targets.dropFirst().first == 80)
+        #expect(targets.last == SafetyLimits.targetCeiling)
+    }
+
+    @Test func safetyStillAppliesWhilePaused() {
+        let control = SessionControl(targetCelsius: 70)
+        control.togglePause()
+        let summary = makeSession(temps: ScriptedTemperatures(cpu: [60, 97])).run(control: control)
+        #expect(summary.outcome == .aborted(.cpuTooHot(celsius: 97)))
+    }
+
+    @Test func pausedTimeDoesNotLowerAverageEffort() {
+        let control = SessionControl(targetCelsius: 80)
+        var ticks = 0
+        var heatingDuties: [Double] = []
+        let summary = makeSession(temps: ScriptedTemperatures(cpu: [40]), duration: 20).run(
+            control: control,
+            onTick: { report in
+                ticks += 1
+                if !report.isPaused { heatingDuties.append(report.duty) }
+                if ticks == 10 { control.togglePause() }
+            }
+        )
+        let expected = heatingDuties.reduce(0, +) / Double(heatingDuties.count)
+        #expect(abs(summary.averageDuty - expected) < 1e-9)
+        #expect(summary.averageDuty > 0.4)
     }
 }

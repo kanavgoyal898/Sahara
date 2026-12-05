@@ -6,15 +6,25 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+### Added
+- Live full-screen dashboard with a temperature sparkline, effort gauge, battery,
+  thermal state and time left.
+- Keyboard controls while running: adjust target, switch preset, pause/resume, quit.
+- Setup menu when `sahara` is run with no options in a terminal.
+- `--no-interactive` for plain output; used automatically when not on a terminal.
+- `SessionControl` in SaharaCore for live target, pause and stop changes.
+- `swift-format` configuration, `.editorconfig`, a CI lint step and `CONTRIBUTING.md`.
+- Prebuilt universal binaries on GitHub Releases, a one-line install script, a
+  Homebrew formula updated on every release, and `make install`.
+
 ### Changed
 - Removed all emojis from CLI output and documentation; warnings and errors are
   now prefixed with `warning:` and `error:`.
 - README architecture and safety diagrams are now Mermaid.
 - Restructured sources to one type per file, with tests mirroring the source tree.
   The executable target is now `SaharaCLI`; the binary is still `sahara`.
-
-### Added
-- `swift-format` configuration, `.editorconfig`, a CI lint step and `CONTRIBUTING.md`.
 
 ## [0.1.0] - 2026-12-05
 
@@ -29,5 +39,6 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kanavgoyal898/Sahara/releases/tag/v0.1.0

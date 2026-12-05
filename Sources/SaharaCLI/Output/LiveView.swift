@@ -40,7 +40,8 @@ final class LiveView {
         let cpu = report.readings.cpuCelsius.map(colouredTemperature(target: report.target)) ?? "CPU n/a"
         let battery = report.readings.batteryCelsius.map { "  battery \(Format.celsius($0))" } ?? ""
         let percent = Int((report.duty * 100).rounded())
-        return "\(label)  \(cpu) → \(Format.celsius(report.target))  \(bar(report.duty)) \(pad(percent))%"
+        return
+            "\(label)  \(cpu) → \(Format.celsius(report.target))  \(bar(report.duty)) \(Format.padded(percent, width: 3))%"
             + "\(battery)  \(Format.clock(report.remaining)) left  [\(report.readings.thermalLevel)]"
     }
 
@@ -56,9 +57,5 @@ final class LiveView {
         let filled = Int((duty * Double(width)).rounded())
         let body = String(repeating: "█", count: filled) + String(repeating: "░", count: width - filled)
         return "▕" + terminal.paint(body, 33) + "▏"
-    }
-
-    private func pad(_ value: Int) -> String {
-        String(repeating: " ", count: max(0, 3 - String(value).count)) + String(value)
     }
 }

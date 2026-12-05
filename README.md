@@ -1,5 +1,7 @@
 # Sahara
 
+![Pixel-art campfire glowing in the dark](docs/assets/banner.jpg)
+
 [![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
 
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
@@ -7,34 +9,73 @@ puts a gentle, closed-loop load on your CPU to warm the chassis up — and watch
 temperatures the whole time so it never overheats your Mac.
 
 ```
-$ sahara start --preset warm
-Sahara warm → 72.0 °C for 30:00 on 9 cores. Ctrl-C to stop.
-warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  battery 33.1 °C  24:10 left  [nominal]
+Sahara  warm    running
+
+  CPU       71.4 °C    target 72.0 °C
+  History   ▃▃▄▄▄▅▅▅▆▆▆▆▇▇▇▇▇▇▇▇  last minute
+  Effort    ▕█████████████████░░░░░░░░░░░░░▏  58%    9 cores
+  Battery   33.1 °C    AC adapter, 100% charged
+  Thermal   nominal
+  Time      24:10 left of 30:00
+
+  ↑/↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
 ```
 
 ## Install
 
-Requires macOS 13+ and Swift 6 (Xcode 16 or newer).
+Sahara runs on macOS 13 or later, on Apple Silicon and Intel.
+
+**Install script** (prebuilt universal binary, no Xcode needed):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kanavgoyal898/Sahara/main/scripts/install.sh | sh
+```
+
+The script downloads the latest release, verifies its SHA-256 checksum, and installs
+`sahara` to `/usr/local/bin`, or to `~/.local/bin` if that isn't writable. Set
+`SAHARA_VERSION=0.2.0` to pin a version or `SAHARA_INSTALL_DIR=...` to choose where it goes.
+
+**Homebrew:**
+
+```sh
+brew tap kanavgoyal898/sahara https://github.com/kanavgoyal898/Sahara
+brew install sahara
+```
+
+**From source** (needs Swift 6 / Xcode 16 or newer):
 
 ```sh
 git clone https://github.com/kanavgoyal898/Sahara.git
 cd Sahara
-swift build -c release
-cp .build/release/sahara /usr/local/bin/   # or anywhere on your PATH
+make install                 # installs to /usr/local/bin; use PREFIX=~/.local for a user install
 ```
+
+To uninstall, run `brew uninstall sahara`, `make uninstall`, or delete the `sahara` binary.
 
 ## Usage
 
 ```sh
-sahara                         # same as `sahara start` — cozy preset, 30 minutes
+sahara                         # setup menu, then the live dashboard
 sahara start --preset toasty   # cozy (65 °C) · warm (72 °C) · toasty (80 °C)
 sahara start --target 70 -d 1h # custom CPU target (40–85 °C) and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
+sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
-Press **Ctrl-C** to stop at any time. Sahara winds the load down and prints a summary.
+Running `sahara` with no options in a terminal opens a short menu to pick warmth
+and duration. Passing any of `--preset`, `--target` or `--duration` skips it.
+
+While a session runs, the dashboard responds to these keys:
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` (or `+` / `-`) | Raise or lower the target by 1 °C, within the safe range |
+| `1` `2` `3` | Switch to cozy, warm or toasty |
+| `p` or space | Pause or resume heating (the session timer keeps running) |
+| `q`, Esc or Ctrl-C | Stop. Sahara winds the load down and prints a summary |
+
 Press Ctrl-C a second time to exit immediately.
 
 | Exit code | Meaning                                    |
@@ -125,10 +166,15 @@ Sources/
   SaharaCLI/         The `sahara` executable
     Commands/        `start` and `status`
     Extensions/      ArgumentParser conformances
+    Interactive/     Dashboard, key input, menus and setup wizard
     Output/          Terminal, live status line, formatting
     Support/         Signal handling
 Tests/
   SaharaCoreTests/   Mirrors SaharaCore, plus TestDoubles/
+  SaharaCLITests/    Key parsing, commands, sparkline, formatting
+docs/assets/         Images used in the docs
+Formula/             Homebrew formula (generated on release)
+scripts/             Install, release-notes and formula scripts
 ```
 
 ## Development
@@ -137,9 +183,19 @@ Tests/
 swift build
 swift test
 swift run sahara status
-swift format format -i -r Sources Tests Package.swift   # format
-swift format lint -r -s Sources Tests Package.swift     # lint
+make format                  # format sources
+make lint                    # check formatting
+make universal               # universal binary in dist/sahara
 ```
+
+### Releasing
+
+1. Move the **Unreleased** notes in `CHANGELOG.md` under a new version heading, and
+   bump `version` in `Sources/SaharaCLI/Sahara.swift` to match.
+2. Merge to `main`, then tag and push: `git tag -a v0.2.0 -m "Sahara 0.2.0" && git push origin v0.2.0`.
+3. The [release workflow](.github/workflows/release.yml) tests, builds and signs a
+   universal binary, publishes the GitHub release with its checksum, and commits the
+   updated Homebrew formula to `main`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions. CI lints, builds with
 warnings as errors, and runs the tests on every push and pull request.
