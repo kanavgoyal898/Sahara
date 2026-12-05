@@ -64,8 +64,15 @@ struct SafetyPolicyTests {
         #expect(maxDuty == 0.3)
     }
 
-    @Test func abortsInLowPowerMode() {
+    @Test func abortsInLowPowerModeUnlessAllowed() {
         #expect(policy.evaluate(readings(lowPower: true)) == .abort(.lowPowerMode))
+        let permissive = SafetyPolicy(limits: SafetyLimits(allowLowPowerMode: true))
+        #expect(permissive.evaluate(readings(lowPower: true)) == .proceed(maxDuty: 1, warning: nil))
+    }
+
+    @Test func lowPowerOptInDoesNotBypassThermalLimits() {
+        let permissive = SafetyPolicy(limits: SafetyLimits(allowLowPowerMode: true))
+        #expect(permissive.evaluate(readings(cpu: 95, lowPower: true)) == .abort(.cpuTooHot(celsius: 95)))
     }
 
     @Test func refusesBatteryPowerWithoutOptIn() {

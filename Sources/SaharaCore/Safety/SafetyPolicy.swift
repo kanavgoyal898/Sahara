@@ -42,6 +42,8 @@ public struct SafetyLimits: Sendable, Equatable {
     public var minimumBatteryPercent: Int = 30
     /// Running on battery at all requires explicit opt-in.
     public var allowBattery: Bool = false
+    /// Running while Low Power Mode is on requires explicit opt-in.
+    public var allowLowPowerMode: Bool = false
     /// Duty cap when macOS reports `.fair` thermal pressure.
     public var fairDutyCap: Double = 0.3
     /// Duty cap when no CPU temperature is available (thermal-state-only mode).
@@ -49,8 +51,9 @@ public struct SafetyLimits: Sendable, Equatable {
     /// Stop after this many consecutive sensor failures.
     public var maxConsecutiveSensorFailures: Int = 3
 
-    public init(allowBattery: Bool = false) {
+    public init(allowBattery: Bool = false, allowLowPowerMode: Bool = false) {
         self.allowBattery = allowBattery
+        self.allowLowPowerMode = allowLowPowerMode
     }
 
     /// Clamps a requested target into the permitted range.
@@ -72,7 +75,7 @@ public enum AbortReason: Sendable, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .lowPowerMode:
-            "Low Power Mode is on — Sahara won't fight it."
+            "Low Power Mode is on. Turn it off, or pass --allow-low-power."
         case .onBattery:
             "Running on battery. Plug in, or pass --allow-battery."
         case .lowBattery(let percent):
@@ -109,7 +112,7 @@ public struct SafetyPolicy: Sendable {
     }
 
     public func evaluate(_ r: Readings) -> SafetyDecision {
-        if r.isLowPowerModeEnabled {
+        if r.isLowPowerModeEnabled && !limits.allowLowPowerMode {
             return .abort(.lowPowerMode)
         }
         if !r.power.isOnAC {
