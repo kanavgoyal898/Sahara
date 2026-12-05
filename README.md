@@ -1,6 +1,6 @@
 # Sahara
 
-[![CI](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/sahara/actions/workflows/ci.yml)
+[![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
 
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
 puts a gentle, closed-loop load on your CPU to warm the chassis up — and watches the
@@ -17,8 +17,8 @@ warm  71.4 °C → 72.0 °C  ▕███████░░░░░▏  58%  ba
 Requires macOS 13+ and Swift 6 (Xcode 16 or newer).
 
 ```sh
-git clone https://github.com/kanavgoyal898/sahara.git
-cd sahara
+git clone https://github.com/kanavgoyal898/Sahara.git
+cd Sahara
 swift build -c release
 cp .build/release/sahara /usr/local/bin/   # or anywhere on your PATH
 ```
@@ -103,12 +103,33 @@ flowchart TD
   tested with mocks.
 * **`CIOHID`** is a tiny C shim over the IOHID event system. It reads Apple Silicon
   die and battery sensors **without `sudo`**.
-* **`sahara`** is the CLI, built on
+* **`SaharaCLI`** builds the `sahara` executable on
   [swift-argument-parser](https://github.com/apple/swift-argument-parser).
 
 > **Note:** reading temperatures relies on private IOKit symbols, which is the same
 > approach used by popular menu-bar monitors. If a future macOS removes them, Sahara
 > falls back to thermal-pressure-only mode with reduced effort.
+
+## Project layout
+
+```
+Sources/
+  CIOHID/            C shim over the private IOHID temperature API
+  SaharaCore/        All logic, one public type per file
+    Configuration/   Presets
+    Control/         PI heat controller
+    Load/            CPU load generator and its protocol
+    Safety/          Safety policy, limits, readings and decisions
+    Sensors/         Temperature, thermal-state and power providers
+    Session/         Control loop, clock, configuration and results
+  SaharaCLI/         The `sahara` executable
+    Commands/        `start` and `status`
+    Extensions/      ArgumentParser conformances
+    Output/          Terminal, live status line, formatting
+    Support/         Signal handling
+Tests/
+  SaharaCoreTests/   Mirrors SaharaCore, plus TestDoubles/
+```
 
 ## Development
 
@@ -116,11 +137,12 @@ flowchart TD
 swift build
 swift test
 swift run sahara status
+swift format format -i -r Sources Tests Package.swift   # format
+swift format lint -r -s Sources Tests Package.swift     # lint
 ```
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI
-builds with warnings treated as errors and runs the test suite on every push and
-pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions. CI lints, builds with
+warnings as errors, and runs the tests on every push and pull request.
 
 ## License
 

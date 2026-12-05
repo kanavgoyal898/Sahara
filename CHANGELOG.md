@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format is based on
 - Removed all emojis from CLI output and documentation; warnings and errors are
   now prefixed with `warning:` and `error:`.
 - README architecture and safety diagrams are now Mermaid.
+- Restructured sources to one type per file, with tests mirroring the source tree.
+  The executable target is now `SaharaCLI`; the binary is still `sahara`.
+
+### Added
+- `swift-format` configuration, `.editorconfig`, a CI lint step and `CONTRIBUTING.md`.
 
 ## [0.1.0] - 2026-12-05
 
@@ -24,5 +29,5 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/sahara/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/kanavgoyal898/sahara/releases/tag/v0.1.0
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/kanavgoyal898/Sahara/releases/tag/v0.1.0
