@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & publish
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: swift test
+
+      - name: Build universal binary
+        run: make universal
+
+      - name: Check binary version matches tag
+        run: |
+          reported="$(dist/sahara --version)"
+          if [ "$reported" != "$VERSION" ]; then
+            echo "::error::Tag $TAG but sahara --version reports $reported"
+            exit 1
+          fi
+
+      - name: Package
+        run: |
+          mkdir -p dist/pkg
+          cp dist/sahara LICENSE README.md dist/pkg/
+          codesign --force --sign - dist/pkg/sahara
+          archive="sahara-${VERSION}-macos-universal.tar.gz"
+          tar -czf "dist/${archive}" -C dist/pkg sahara LICENSE README.md
+          (cd dist && shasum -a 256 "${archive}" > "${archive}.sha256")
+          echo "ARCHIVE=${archive}" >> "$GITHUB_ENV"
+          echo "SHA256=$(awk '{print $1}' "dist/${archive}.sha256")" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-notes.sh "$VERSION" > dist/notes.md
+          gh release create "$TAG" "dist/${ARCHIVE}" "dist/${ARCHIVE}.sha256" \
+            --title "Sahara ${VERSION}" --notes-file dist/notes.md --verify-tag
+
+      - name: Update Homebrew formula on main
+        run: |
+          git fetch origin main
+          git switch main
+          scripts/update-formula.sh "$VERSION" "$SHA256" > Formula/sahara.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/sahara.rb
+          git commit -m "chore(formula): update to ${VERSION}"
+          git push origin main
