@@ -30,8 +30,10 @@ struct StatusCommand: ParsableCommand {
         }
 
         terminal.line("Sahara status")
+        let fans = SMCFanSource().read()
         terminal.line("  CPU die      " + describeCPU(snapshot))
-        terminal.line("  Battery      " + (snapshot?.battery.map(Format.celsius) ?? "n/a"))
+        terminal.line("  Chassis      " + (snapshot?.battery.map { "\(Format.celsius($0)) (battery)" } ?? "n/a"))
+        terminal.line("  Fans         " + describeFans(fans))
         terminal.line("  Thermal      \(system.thermalLevel)")
         terminal.line("  Power        " + Format.power(power))
         terminal.line("  Low Power    " + (system.isLowPowerModeEnabled ? "on" : "off"))
@@ -42,7 +44,8 @@ struct StatusCommand: ParsableCommand {
             thermalLevel: system.thermalLevel,
             isLowPowerModeEnabled: system.isLowPowerModeEnabled,
             power: power,
-            consecutiveSensorFailures: snapshot == nil ? 1 : 0
+            consecutiveSensorFailures: snapshot == nil ? 1 : 0,
+            fans: fans
         )
         switch SafetyPolicy(limits: SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower))
             .evaluate(readings)
@@ -50,6 +53,9 @@ struct StatusCommand: ParsableCommand {
         case .proceed(let maxDuty, let warning):
             let note = warning.map { " (\($0))" } ?? ""
             terminal.line("  Ready        yes, up to \(Int(maxDuty * 100))% effort\(note)")
+            if snapshot?.battery == nil {
+                terminal.line("               chassis mode unavailable (no battery sensor); cpu mode only")
+            }
         case .abort(let reason):
             terminal.line("  Ready        no — \(reason)")
         }
@@ -65,6 +71,15 @@ struct StatusCommand: ParsableCommand {
                 )
             }
         }
+    }
+
+    private func describeFans(_ fans: FanStatus?) -> String {
+        guard let fans else { return "n/a" }
+        guard !fans.fans.isEmpty else { return "none (fanless)" }
+        return fans.fans.enumerated().map { index, fan in
+            let speed = fan.actual > 0 ? "\(Int(fan.actual.rounded())) rpm" : "off"
+            return "\(index + 1): \(speed) (\(Int(fan.minimum))–\(Int(fan.maximum)))"
+        }.joined(separator: ", ")
     }
 
     private func describeCPU(_ snapshot: TemperatureSnapshot?) -> String {

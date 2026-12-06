@@ -30,8 +30,9 @@ final class Dashboard: @unchecked Sendable {
     func update(_ report: TickReport) {
         lock.withLock {
             self.report = report
-            if let cpu = report.readings.cpuCelsius {
-                history.append(cpu)
+            // Graph the temperature this mode steers by.
+            if let celsius = report.mode.controlledCelsius(report.readings) {
+                history.append(celsius)
                 if history.count > Self.historyCapacity { history.removeFirst() }
             }
             draw()
@@ -51,9 +52,9 @@ final class Dashboard: @unchecked Sendable {
         lock.withLock { isClosed = true }
     }
 
-    /// The preset name whose target matches, or "custom".
-    static func label(forTarget target: Double) -> String {
-        Preset.allCases.first { $0.targetCelsius == target }?.rawValue ?? "custom"
+    /// The preset name whose target for `mode` matches, or "custom".
+    static func label(forTarget target: Double, mode: HeatMode) -> String {
+        Preset.matching(target, mode: mode)?.rawValue ?? "custom"
     }
 
     // MARK: - Drawing (caller holds the lock)
@@ -66,6 +67,7 @@ final class Dashboard: @unchecked Sendable {
         lastSize = size
 
         let snapshot = DashboardSnapshot(
+            mode: control.mode,
             target: control.targetCelsius,
             isPaused: control.isPaused,
             isStopping: control.isStopRequested,

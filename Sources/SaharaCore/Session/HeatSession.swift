@@ -5,11 +5,17 @@
 /// while the session runs. Safety rules are evaluated on every tick, paused or not.
 /// The session timer keeps running while paused, so a session never lasts longer
 /// than its configured duration; paused time doesn't count toward average effort.
+///
+/// In chassis mode a slow `ChassisController` sets the CPU aim from battery
+/// temperature and fan load; in cpu mode the aim is the target itself. Either
+/// way, `HeatController` turns the aim into load and the safety policy has the
+/// final say on every tick.
 public final class HeatSession {
     private let config: SessionConfig
     private let temperatures: any TemperatureSource
     private let system: any SystemStateProvider
     private let power: any PowerProvider
+    private let fans: any FanSource
     private let load: any LoadSink
     private let clock: any SessionClock
     private let policy: SafetyPolicy
@@ -21,6 +27,7 @@ public final class HeatSession {
         temperatures: any TemperatureSource,
         system: any SystemStateProvider,
         power: any PowerProvider,
+        fans: any FanSource = NoFanSource(),
         load: any LoadSink,
         clock: any SessionClock = SystemClock()
     ) {
@@ -28,6 +35,7 @@ public final class HeatSession {
         self.temperatures = temperatures
         self.system = system
         self.power = power
+        self.fans = fans
         self.load = load
         self.clock = clock
         self.policy = SafetyPolicy(limits: config.limits)
@@ -51,13 +59,18 @@ public final class HeatSession {
             thermalLevel: system.thermalLevel,
             isLowPowerModeEnabled: system.isLowPowerModeEnabled,
             power: power.status(),
-            consecutiveSensorFailures: sensorFailures
+            consecutiveSensorFailures: sensorFailures,
+            fans: fans.read()
         )
     }
 
     /// Checks whether a session may start, without generating any load.
     public func preflight() -> SafetyDecision {
-        policy.evaluate(sample())
+        let readings = sample()
+        if config.mode == .chassis && readings.batteryCelsius == nil {
+            return .abort(.chassisSensorUnavailable)
+        }
+        return policy.evaluate(readings)
     }
 
     /// Runs the session to completion.
@@ -68,9 +81,13 @@ public final class HeatSession {
         control: SessionControl? = nil,
         onTick: (TickReport) -> Void = { _ in }
     ) -> SessionSummary {
-        let control = control ?? SessionControl(targetCelsius: config.targetCelsius)
+        let control = control ?? SessionControl(targetCelsius: config.targetCelsius, mode: config.mode)
+        precondition(control.mode == config.mode, "SessionControl mode must match the session's mode")
         let start = clock.now()
         var controller = HeatController()
+        var chassisController = ChassisController()
+        var startChassis: Double?
+        var lastChassis: Double?
         var startCelsius: Double?
         var peak: Double?
         var last: Double?
@@ -104,6 +121,10 @@ public final class HeatSession {
                 peak = max(peak ?? cpu, cpu)
                 last = cpu
             }
+            if let chassis = readings.batteryCelsius {
+                if startChassis == nil { startChassis = chassis }
+                lastChassis = chassis
+            }
 
             switch policy.evaluate(readings) {
             case .abort(let reason):
@@ -115,14 +136,31 @@ public final class HeatSession {
                 let dt = ticks == 0 ? config.tickInterval : now - lastTick
                 let target = control.targetCelsius
                 let isPaused = control.isPaused
+                var notes = [warning].compactMap { $0 }
+
+                let aim: Double
+                switch config.mode {
+                case .cpu:
+                    aim = target
+                case .chassis:
+                    let fanLoad = readings.fans?.load
+                    aim =
+                        isPaused
+                        ? chassisController.aimCelsius
+                        : chassisController.update(
+                            target: target, chassis: readings.batteryCelsius, fanLoad: fanLoad, dt: dt)
+                    if !isPaused && chassisController.fansAreLimiting(fanLoad) {
+                        notes.append("fans are up, easing off so heat stays in the case")
+                    }
+                }
+
                 let duty: Double
                 if isPaused {
                     // Restart from zero after a pause so the ramp-up limit applies again.
                     controller.reset()
                     duty = 0
                 } else {
-                    duty = controller.update(
-                        target: target, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
+                    duty = controller.update(target: aim, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
                 }
                 load.setDuty(duty)  // Also refreshes the load watchdog while paused.
                 if !isPaused {
@@ -133,15 +171,17 @@ public final class HeatSession {
                 lastTick = now
                 onTick(
                     TickReport(
+                        mode: config.mode,
                         elapsed: elapsed,
                         remaining: config.duration - elapsed,
                         duration: config.duration,
                         target: target,
+                        aimCelsius: aim,
                         readings: readings,
                         duty: duty,
                         maxDuty: maxDuty,
                         isPaused: isPaused,
-                        warning: warning
+                        warning: notes.isEmpty ? nil : notes.joined(separator: "; ")
                     ))
             }
 
@@ -154,11 +194,14 @@ public final class HeatSession {
         }
 
         return SessionSummary(
+            mode: config.mode,
             outcome: outcome,
             elapsed: clock.now() - start,
             startCelsius: startCelsius,
             peakCelsius: peak,
             endCelsius: last,
+            startChassisCelsius: startChassis,
+            endChassisCelsius: lastChassis,
             averageDuty: heatingTicks == 0 ? 0 : dutyTotal / Double(heatingTicks)
         )
     }

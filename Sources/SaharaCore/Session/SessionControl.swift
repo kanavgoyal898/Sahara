@@ -3,7 +3,7 @@ import os
 /// Thread-safe, live controls for a running session: the target can be
 /// changed, heating paused, and a stop requested from any thread.
 ///
-/// Every target change goes through `SafetyLimits.clampTarget`, so
+/// Every target change is clamped to the mode's permitted range, so
 /// interactive input can never push the session outside the safe range.
 public final class SessionControl: Sendable {
     private struct State {
@@ -13,10 +13,13 @@ public final class SessionControl: Sendable {
     }
 
     private let state: OSAllocatedUnfairLock<State>
+    /// What the target means: chassis (battery) or CPU die temperature.
+    public let mode: HeatMode
 
-    public init(targetCelsius: Double) {
+    public init(targetCelsius: Double, mode: HeatMode = .cpu) {
+        self.mode = mode
         state = OSAllocatedUnfairLock(
-            initialState: State(targetCelsius: SafetyLimits.clampTarget(targetCelsius).target))
+            initialState: State(targetCelsius: SafetyLimits.clampTarget(targetCelsius, for: mode).target))
     }
 
     public var targetCelsius: Double { state.withLock { $0.targetCelsius } }
@@ -26,7 +29,7 @@ public final class SessionControl: Sendable {
     /// Sets the target, clamped to the safe range. Returns the value applied.
     @discardableResult
     public func setTarget(_ celsius: Double) -> Double {
-        let clamped = SafetyLimits.clampTarget(celsius).target
+        let clamped = SafetyLimits.clampTarget(celsius, for: mode).target
         state.withLock { $0.targetCelsius = clamped }
         return clamped
     }
@@ -35,7 +38,7 @@ public final class SessionControl: Sendable {
     @discardableResult
     public func adjustTarget(by delta: Double) -> Double {
         state.withLock { s in
-            s.targetCelsius = SafetyLimits.clampTarget(s.targetCelsius + delta).target
+            s.targetCelsius = SafetyLimits.clampTarget(s.targetCelsius + delta, for: mode).target
             return s.targetCelsius
         }
     }

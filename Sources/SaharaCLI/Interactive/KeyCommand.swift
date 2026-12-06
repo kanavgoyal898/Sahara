@@ -35,7 +35,7 @@ enum KeyCommand: Equatable {
             let target = control.adjustTarget(by: delta)
             return "Target \(Format.celsius(target))"
         case .selectPreset(let preset):
-            let target = control.setTarget(preset.targetCelsius)
+            let target = control.setTarget(preset.target(for: control.mode))
             return "\(preset.rawValue.capitalized): target \(Format.celsius(target))"
         case .togglePause:
             return control.togglePause() ? "Paused. Press p to resume." : "Resumed."

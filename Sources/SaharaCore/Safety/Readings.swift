@@ -7,6 +7,8 @@ public struct Readings: Sendable, Equatable {
     public var power: PowerStatus
     /// Consecutive ticks on which the temperature source threw.
     public var consecutiveSensorFailures: Int
+    /// Fan speeds, or `nil` if unknown. Informational: not a safety signal.
+    public var fans: FanStatus?
 
     public init(
         cpuCelsius: Double?,
@@ -14,7 +16,8 @@ public struct Readings: Sendable, Equatable {
         thermalLevel: ThermalLevel,
         isLowPowerModeEnabled: Bool,
         power: PowerStatus,
-        consecutiveSensorFailures: Int = 0
+        consecutiveSensorFailures: Int = 0,
+        fans: FanStatus? = nil
     ) {
         self.cpuCelsius = cpuCelsius
         self.batteryCelsius = batteryCelsius
@@ -22,5 +25,6 @@ public struct Readings: Sendable, Equatable {
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
         self.power = power
         self.consecutiveSensorFailures = consecutiveSensorFailures
+        self.fans = fans
     }
 }

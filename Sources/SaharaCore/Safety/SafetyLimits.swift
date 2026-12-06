@@ -6,6 +6,11 @@ public struct SafetyLimits: Sendable, Equatable {
     public static let targetCeiling: Double = 85
     /// Lowest CPU die temperature a user may request.
     public static let targetFloor: Double = 40
+    /// Highest chassis (battery) temperature a user may request; well below
+    /// `batteryAbortCelsius` so normal control never trips the emergency stop.
+    public static let chassisTargetCeiling: Double = 37
+    /// Lowest chassis (battery) temperature a user may request.
+    public static let chassisTargetFloor: Double = 30
 
     /// Stop immediately if any CPU die sensor reaches this.
     public var cpuAbortCelsius: Double = 95
@@ -29,9 +34,12 @@ public struct SafetyLimits: Sendable, Equatable {
         self.allowLowPowerMode = allowLowPowerMode
     }
 
-    /// Clamps a requested target into the permitted range.
-    public static func clampTarget(_ requested: Double) -> (target: Double, wasClamped: Bool) {
-        let clamped = min(max(requested, targetFloor), targetCeiling)
+    /// Clamps a requested target into the range permitted for `mode`.
+    public static func clampTarget(_ requested: Double, for mode: HeatMode = .cpu) -> (
+        target: Double, wasClamped: Bool
+    ) {
+        let range = mode.targetRange
+        let clamped = min(max(requested, range.lowerBound), range.upperBound)
         return (clamped, clamped != requested)
     }
 }

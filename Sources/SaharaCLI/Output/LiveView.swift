@@ -37,12 +37,23 @@ final class LiveView {
     }
 
     private func compose(_ report: TickReport) -> String {
-        let cpu = report.readings.cpuCelsius.map(colouredTemperature(target: report.target)) ?? "CPU n/a"
-        let battery = report.readings.batteryCelsius.map { "  battery \(Format.celsius($0))" } ?? ""
+        let colour = colouredTemperature(target: report.target)
+        let readings = report.readings
         let percent = Int((report.duty * 100).rounded())
-        return
-            "\(label)  \(cpu) → \(Format.celsius(report.target))  \(bar(report.duty)) \(Format.padded(percent, width: 3))%"
-            + "\(battery)  \(Format.clock(report.remaining)) left  [\(report.readings.thermalLevel)]"
+        let effort = "\(bar(report.duty)) \(Format.padded(percent, width: 3))%"
+        let tail = "  \(Format.clock(report.remaining)) left  [\(readings.thermalLevel)]"
+
+        switch report.mode {
+        case .chassis:
+            let chassis = readings.batteryCelsius.map(colour) ?? "chassis n/a"
+            let cpu = readings.cpuCelsius.map { "  CPU \(Format.celsius($0))" } ?? ""
+            let fans = readings.fans?.fastestRPM.map { $0 > 0 ? "  fans \(Int($0.rounded())) rpm" : "  fans off" } ?? ""
+            return "\(label)  chassis \(chassis) → \(Format.celsius(report.target))  \(effort)\(cpu)\(fans)\(tail)"
+        case .cpu:
+            let cpu = readings.cpuCelsius.map(colour) ?? "CPU n/a"
+            let battery = readings.batteryCelsius.map { "  battery \(Format.celsius($0))" } ?? ""
+            return "\(label)  \(cpu) → \(Format.celsius(report.target))  \(effort)\(battery)\(tail)"
+        }
     }
 
     private func colouredTemperature(target: Double) -> (Double) -> String {
