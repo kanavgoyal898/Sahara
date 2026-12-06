@@ -71,6 +71,7 @@ sahara start --target 35 -d 1h # custom target and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
+sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
@@ -111,10 +112,42 @@ While a session runs, the dashboard responds to these keys:
 
 Press Ctrl-C a second time to exit immediately.
 
+### Scheduled warm-ups
+
+Have the Mac warm when you sit down, instead of waiting half an hour:
+
+```sh
+sahara schedule add 8:30                            # every day at 8:30
+sahara schedule add --ready-by 9:00 --days weekdays # starts at 8:30, warm by 9:00
+sahara schedule add 7pm --days mon,wed,fri --preset warm --duration 1h
+sahara schedule list
+sahara schedule remove 8:30                         # or --all
+```
+
+`--ready-by` starts early by how long warming takes: 30 minutes in chassis mode,
+5 in cpu mode. Days can be `daily` (the default), `weekdays`, `weekends`, or a
+list such as `mon,wed,fri`. Adding the same time and days again replaces that
+schedule.
+
+Each schedule is a per-user launchd job in `~/Library/LaunchAgents`, so it needs
+no admin rights and survives restarts. It runs a normal unattended session, logged
+to `~/Library/Logs/Sahara/`, with every safety check in place: on battery or in
+Low Power Mode it simply doesn't start. Only one Sahara session heats at a time,
+so a scheduled warm-up never stacks on one you started by hand.
+
+launchd runs jobs only while the Mac is awake. `schedule add` prints an optional
+`sudo pmset repeat wakeorpoweron ...` command that wakes the Mac a minute before.
+macOS keeps a single repeating wake time, so that replaces any you set before.
+
+Schedule from an installed `sahara` (Homebrew or the install script). A schedule
+made from a development build stops working when that build is cleaned, and
+`schedule list` warns about it.
+
 | Exit code | Meaning                                    |
 |-----------|--------------------------------------------|
 | `0`       | Finished, or you stopped it                |
-| `2`       | Refused to start (a safety check failed)   |
+| `1`       | A schedule couldn't be saved or found      |
+| `2`       | Refused to start (a safety check failed, or another session is running) |
 | `3`       | Stopped mid-session by a safety check      |
 | `64`      | Invalid arguments                          |
 
@@ -132,6 +165,7 @@ them can stop the heating.
 | **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
 | **Time limit** | Defaults to 45 minutes (chassis) or 30 minutes (cpu); the maximum is 2 hours. |
+| **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
 | **Stays usable** | Workers run at utility QoS so your apps come first. CPU mode also leaves two cores free; chassis mode uses every core by default (`--cores` lowers it). |
 
@@ -198,18 +232,19 @@ Sources/
   CIOHID/            C shim over the private IOHID temperature API
   CSMC/              C shim that reads fan speeds from the SMC
   SaharaCore/        All logic, one public type per file
-    Configuration/   Presets
+    Configuration/   Heat modes and presets
     Control/         PI heat controller
     Load/            CPU load generator and its protocol
     Safety/          Safety policy, limits, readings and decisions
+    Schedule/        Warm-up schedules as launchd jobs
     Sensors/         Temperature, thermal-state and power providers
-    Session/         Control loop, clock, configuration and results
+    Session/         Control loop, clock, configuration, results, session lock
   SaharaCLI/         The `sahara` executable
-    Commands/        `start` and `status`
+    Commands/        `start`, `status` and `schedule`
     Extensions/      ArgumentParser conformances
     Interactive/     Dashboard, key input, menus and setup wizard
     Output/          Terminal, live status line, formatting
-    Support/         Signal handling
+    Support/         Signal handling and locating the executable
 Tests/
   SaharaCoreTests/   Mirrors SaharaCore, plus TestDoubles/
   SaharaCLITests/    Key parsing, commands, sparkline, formatting

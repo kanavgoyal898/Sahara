@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- `sahara schedule add|list|remove`: scheduled warm-ups as per-user launchd jobs,
+  with `--ready-by` (starts early by the mode's warm-up time), `--days`
+  (daily, weekdays, weekends or a day list), logs in `~/Library/Logs/Sahara/`, and
+  an optional `pmset` command to wake the Mac first. No admin rights needed.
+- Only one session heats at a time: `start` refuses (exit code 2) while another
+  Sahara session is running.
+
 ### Changed
 - The dashboard responds to the terminal's size: it redraws the moment the window
   is resized, grows to 120 columns (centred on wider terminals), gives spare rows

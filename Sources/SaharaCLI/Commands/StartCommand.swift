@@ -95,6 +95,12 @@ struct StartCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
+        // One session at a time: a scheduled warm-up mustn't stack on a manual one.
+        guard let lock = InstanceLock.acquire() else {
+            terminal.error("Not starting: another Sahara session is already running.")
+            throw ExitCode(2)
+        }
+        defer { withExtendedLifetime(lock) {} }
         let interactive = !noInteractive && RawTerminal.isAvailable
         let limits = SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
 

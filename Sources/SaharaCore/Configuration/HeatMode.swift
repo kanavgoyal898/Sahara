@@ -34,6 +34,15 @@ public enum HeatMode: String, CaseIterable, Sendable {
         }
     }
 
+    /// How long before the "ready by" time a scheduled warm-up starts. A live
+    /// run took the chassis from 21 to 31 °C in 25 minutes; the CPU is warm in a few.
+    public var warmUpLead: Double {
+        switch self {
+        case .chassis: 30 * 60
+        case .cpu: 5 * 60
+        }
+    }
+
     /// Default session length. Heat takes a while to soak into the case.
     public var defaultDuration: Double {
         switch self {
