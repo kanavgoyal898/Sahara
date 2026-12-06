@@ -71,6 +71,7 @@ sahara start --target 35 -d 1h # custom target and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara start --gentle          # low priority, two cores free, no GPU
 sahara start --no-gpu          # heat with the CPU only
+sahara start --quiet           # ease off before the fans get loud
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down

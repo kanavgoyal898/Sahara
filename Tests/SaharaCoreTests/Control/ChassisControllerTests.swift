@@ -20,9 +20,10 @@ struct ChassisControllerTests {
 
     @Test func backsOffWhenFansSpeedUpEvenIfTheChassisIsCool() {
         var controller = ChassisController(initialAim: 70)
-        let aim = controller.update(target: 36, chassis: 30, fanLoad: 0.6, dt: 4)
+        let aim = controller.update(target: 36, chassis: 30, fanLoad: 0.95, dt: 4)
         #expect(aim == 68)
-        #expect(controller.fansAreLimiting(0.6))
+        #expect(controller.fansAreLimiting(0.95))
+        #expect(!controller.fansAreLimiting(0.6))
         #expect(!controller.fansAreLimiting(0.2))
         #expect(!controller.fansAreLimiting(nil))
     }

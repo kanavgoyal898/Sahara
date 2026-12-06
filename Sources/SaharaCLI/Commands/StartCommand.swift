@@ -69,6 +69,9 @@ struct StartCommand: ParsableCommand {
         name: .customLong("no-gpu"), help: "Heat with the CPU only. The GPU adds heat but can make animations stutter.")
     var noGPU = false
 
+    @Flag(help: "In chassis mode, ease off once the fans pass 45% of their range. Quieter, but slower.")
+    var quiet = false
+
     @Flag(
         help: """
             Go easy on a busy Mac: low priority, two cores left free and no GPU. \
@@ -159,7 +162,9 @@ struct StartCommand: ParsableCommand {
         }
         let session = makeSession(
             mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers, gpu: gpu,
-            priority: gentle ? .utility : .userInitiated)
+            priority: gentle ? .utility : .userInitiated,
+            fanLoadThreshold: quiet
+                ? ChassisController.quietFanLoadThreshold : ChassisController.defaultFanLoadThreshold)
         let hardware: @Sendable () -> String = {
             guard let gpu else { return Format.cores(workers) }
             return Format.cores(workers) + (gpu.hasFailed ? " (GPU stopped)" : " + GPU")
@@ -190,11 +195,14 @@ struct StartCommand: ParsableCommand {
 
     private func makeSession(
         mode: HeatMode, target: Double, duration: Double, limits: SafetyLimits, workers: Int,
-        gpu: GPULoadGenerator?, priority: QualityOfService = .userInitiated
+        gpu: GPULoadGenerator?, priority: QualityOfService = .userInitiated,
+        fanLoadThreshold: Double = ChassisController.defaultFanLoadThreshold
     ) -> HeatSession {
         let cpu = LoadGenerator(workerCount: workers, qualityOfService: priority)
         return HeatSession(
-            config: SessionConfig(mode: mode, targetCelsius: target, duration: duration, limits: limits),
+            config: SessionConfig(
+                mode: mode, targetCelsius: target, duration: duration, limits: limits,
+                fanLoadThreshold: fanLoadThreshold),
             temperatures: HIDTemperatureSource(),
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),

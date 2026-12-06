@@ -15,8 +15,9 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 - Warms much faster. Worker threads run at user-initiated priority instead of
   utility (about 28% more work in a benchmark). In chassis mode the CPU aim starts
-  at 75 °C (was 65) and may reach 82 °C (was 80), and the fans may reach 45% of
-  their range (was 25%) before Sahara eases off, so the fans can get louder.
+  at 75 °C (was 65) and may reach 82 °C (was 80), and the fans may reach 90% of
+  their range (was 25%) before Sahara eases off, so the fans get louder. `--quiet`
+  eases off at 45% instead.
 - GPU die sensors now count toward the hottest-die reading, so the 95 °C emergency
   stop covers the GPU too.
 - Heavier load per core: workers now run 16 independent vector arithmetic chains
