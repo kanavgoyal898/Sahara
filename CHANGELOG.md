@@ -11,8 +11,9 @@ All notable changes to this project are documented here. The format is based on
   steering by battery temperature, and picks CPU steering by itself on Macs
   without a battery sensor. Presets and `--target` are case temperatures; the
   setup menu, dashboard, help and `status` no longer mention modes, and
-  "chassis" now reads "case". `--mode` is still accepted, and ignored with a
-  warning, so older scripts and scheduled warm-ups keep working.
+  "chassis" now reads "case". The `--mode`/`-m` option is gone from `start` and
+  `schedule add`. Scheduled warm-ups saved by 0.4.0 (which passed `--mode`) are
+  rewritten automatically the next time `sahara start` or `sahara schedule` runs.
 
 ### Added
 - GPU heating with Metal: short compute batches driven by the same effort level

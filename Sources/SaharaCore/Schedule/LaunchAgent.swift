@@ -40,6 +40,13 @@ public enum LaunchAgent {
         return WarmupSchedule(arguments: Array(arguments.dropFirst()), start: start, days: days)
     }
 
+    /// `true` if a job file passes options that `sahara start` no longer accepts.
+    public static func hasLegacyArguments(_ data: Data) -> Bool {
+        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        let arguments = (plist?["ProgramArguments"] as? [String]) ?? []
+        return arguments.contains("--mode") || arguments.contains("-m")
+    }
+
     /// The program a job file runs, for spotting schedules that point at a moved binary.
     public static func executable(in data: Data) -> String? {
         let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]

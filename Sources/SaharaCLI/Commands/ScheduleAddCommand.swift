@@ -27,10 +27,6 @@ struct ScheduleAddCommand: ParsableCommand {
     @Option(help: "daily (default), weekdays, weekends, or days such as mon,wed,fri.")
     var days = "daily"
 
-    /// No longer needed; accepted with any value and ignored, for older scripts.
-    @Option(name: [.customLong("mode"), .customShort("m")], help: .hidden)
-    var mode: String?
-
     private var heatMode: HeatMode { .chassis }
 
     @Option(name: .shortAndLong, help: "cozy (default), warm or toasty.")
@@ -66,6 +62,10 @@ struct ScheduleAddCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
+        let updated = ScheduleStore.standard().migrateLegacyJobs()
+        if updated > 0 {
+            terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
+        }
         let days = ScheduleDays.parse(days) ?? .daily
         let seconds = try duration.map { try SessionDuration.parse($0) }
         let schedule: WarmupSchedule
@@ -77,9 +77,6 @@ struct ScheduleAddCommand: ParsableCommand {
                 start: start, days: days, mode: heatMode, preset: preset, target: target, duration: seconds)
         } else {
             throw ValidationError("Give either a start time (sahara schedule add 8:30) or --ready-by 8:30.")
-        }
-        if mode != nil {
-            terminal.warn("--mode is no longer needed and is ignored: warm-ups always warm the case.")
         }
         if let target, SafetyLimits.clampTarget(target, for: heatMode).wasClamped {
             terminal.warn(

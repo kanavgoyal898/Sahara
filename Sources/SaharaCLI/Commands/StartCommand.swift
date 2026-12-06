@@ -38,12 +38,6 @@ struct StartCommand: ParsableCommand {
         return "\(Int(range.lowerBound))–\(Int(range.upperBound)) °C"
     }
 
-    /// No longer needed: Sahara picks what to steer by. Still accepted with any
-    /// value (and ignored) so scripts and schedules made by older versions keep
-    /// working, including the old short form `-m`.
-    @Option(name: [.customLong("mode"), .customShort("m")], help: .hidden)
-    var mode: String?
-
     @Option(name: .shortAndLong, help: "Warmth level: \(Preset.allCases.map(\.rawValue).joined(separator: ", ")).")
     var preset: Preset?
 
@@ -112,6 +106,10 @@ struct StartCommand: ParsableCommand {
             throw ExitCode(2)
         }
         defer { withExtendedLifetime(lock) {} }
+        let updated = ScheduleStore.standard().migrateLegacyJobs()
+        if updated > 0 {
+            terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
+        }
         let interactive = !noInteractive && RawTerminal.isAvailable
         let limits = SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
 
@@ -125,9 +123,6 @@ struct StartCommand: ParsableCommand {
             throw ExitCode(2)
         }
 
-        if self.mode != nil {
-            terminal.warn("--mode is no longer needed and is ignored: Sahara always warms the case.")
-        }
         let mode = HeatMode.suited(to: initial)
         if mode == .cpu && target != nil {
             terminal.error(

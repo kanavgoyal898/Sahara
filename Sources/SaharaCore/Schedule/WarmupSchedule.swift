@@ -69,7 +69,7 @@ public struct WarmupSchedule: Equatable, Sendable {
         func value(_ flag: String) -> String? {
             arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
         }
-        // Older versions stored --mode; warm-ups are always for the case now.
+        // v0.4.0 stored --mode; it's ignored here and dropped on migration.
         let mode = HeatMode.chassis
         let preset = value("--preset").flatMap(Preset.init(rawValue:)) ?? .cozy
         let target = value("--target").flatMap(Double.init)

@@ -4,25 +4,19 @@ import Testing
 
 @Suite("Start command arguments")
 struct StartCommandTests {
-    @Test(arguments: [
-        ["--mode", "chassis"], ["--mode", "cpu"], ["--mode", "anything"], ["--mode=cpu"], ["-m", "cpu"],
-    ])
-    func acceptsTheRetiredModeOptionWithAnyValue(arguments: [String]) throws {
-        let command = try StartCommand.parse(arguments)
-        #expect(command.mode != nil)
+    @Test(arguments: [["--mode", "cpu"], ["--mode", "gpu"], ["--mode=chassis"], ["-m", "cpu"]])
+    func thereIsNoModeToChoose(arguments: [String]) {
+        #expect(throws: (any Error).self) { _ = try StartCommand.parse(arguments) }
     }
 
-    @Test func modeStillNeedsAValue() {
-        #expect(throws: (any Error).self) { _ = try StartCommand.parse(["--mode"]) }
+    @Test(arguments: [[], ["--preset", "warm"], ["-t", "35", "-d", "1h"], ["--gentle"], ["--no-gpu", "--quiet"]])
+    func acceptsTheWarmthOptions(arguments: [String]) {
+        #expect(throws: Never.self) { _ = try StartCommand.parse(arguments) }
     }
 
-    @Test func modeIsHiddenFromHelp() {
-        let help = StartCommand.helpMessage()
+    @Test func helpDoesNotMentionModes() {
+        let help = StartCommand.helpMessage().lowercased()
         #expect(!help.contains("--mode"))
-        #expect(help.contains("--preset"))
-    }
-
-    @Test func unknownOptionsAreStillRejected() {
-        #expect(throws: (any Error).self) { _ = try StartCommand.parse(["-z", "cpu"]) }
+        #expect(!help.contains("chassis"))
     }
 }

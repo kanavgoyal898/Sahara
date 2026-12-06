@@ -30,6 +30,10 @@ struct ScheduleRemoveCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
+        let updated = ScheduleStore.standard().migrateLegacyJobs()
+        if updated > 0 {
+            terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
+        }
         let store = ScheduleStore.standard()
         let schedules = store.list()
         let matches: [WarmupSchedule]
