@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
 ### Added
 - `sahara schedule add|list|remove`: scheduled warm-ups as per-user launchd jobs,
   with `--ready-by` (starts early by the mode's warm-up time), `--days`
@@ -76,7 +78,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kanavgoyal898/Sahara/releases/tag/v0.1.0
