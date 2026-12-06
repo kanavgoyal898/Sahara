@@ -52,10 +52,6 @@ struct StartCommand: ParsableCommand {
         help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m.")
     var duration: String?
 
-    @Option(
-        name: .shortAndLong, help: "Worker threads (default: every core).")
-    var cores: Int?
-
     @Flag(help: "Ease off once the fans pass 45% of their range. Quieter, but slower.")
     var quiet = false
 
@@ -81,12 +77,6 @@ struct StartCommand: ParsableCommand {
                 _ = try SessionDuration.parse(duration)
             } catch {
                 throw ValidationError(error.description)
-            }
-        }
-        if let cores {
-            let available = ProcessInfo.processInfo.activeProcessorCount
-            guard (1...available).contains(cores) else {
-                throw ValidationError("--cores must be between 1 and \(available).")
             }
         }
         if let target, !target.isFinite {
@@ -149,7 +139,7 @@ struct StartCommand: ParsableCommand {
             seconds = choice.duration
         }
 
-        let workers = cores ?? (gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount)
+        let workers = gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount
         let gpu = gentle ? nil : GPULoadGenerator()
         if !gentle && gpu == nil {
             terminal.warn("No usable GPU found; heating with the CPU only.")

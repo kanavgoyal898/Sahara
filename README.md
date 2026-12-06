@@ -67,7 +67,6 @@ To uninstall, run `brew uninstall sahara`, `make uninstall`, or delete the `saha
 sahara                         # setup menu, then the live dashboard
 sahara start --preset toasty   # cozy (32 °C) · warm (34 °C) · toasty (36 °C)
 sahara start --target 35 -d 1h # custom case temperature and duration (10s–2h)
-sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara start --gentle          # low priority, two cores free, no GPU
 sahara start --quiet           # ease off before the fans get loud
 sahara status                  # temperatures, thermal pressure, power, readiness

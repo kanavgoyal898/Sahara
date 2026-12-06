@@ -6,6 +6,7 @@ import Testing
 struct StartCommandTests {
     @Test(arguments: [
         ["--mode", "cpu"], ["--mode", "gpu"], ["--mode=chassis"], ["-m", "cpu"], ["--no-gpu"], ["--no-cpu"],
+        ["--cores", "4"], ["-c", "4"],
     ])
     func thereIsNoChoiceOfHowToHeat(arguments: [String]) {
         #expect(throws: (any Error).self) { _ = try StartCommand.parse(arguments) }
