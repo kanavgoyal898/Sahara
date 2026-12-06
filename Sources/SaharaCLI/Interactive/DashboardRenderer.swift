@@ -16,67 +16,114 @@ struct DashboardSnapshot {
 
 /// Lays out the dashboard as lines of text. Pure, so layout can be tested.
 ///
-/// On terminals at least `minimumBoxWidth` wide it draws a bordered box whose
-/// every line is exactly the same visible width (capped at `maximumBoxWidth`);
-/// on narrower terminals it falls back to unbordered lines truncated to fit.
+/// The layout responds to the terminal's size:
+/// - Width: at least `minimumBoxWidth` columns gets a bordered box whose every
+///   line is the same visible width, up to `maximumBoxWidth`, centred beyond
+///   that. Narrower terminals get unbordered lines truncated to fit.
+/// - Height: spare rows make the history graph taller (up to
+///   `maximumGraphHeight`). When rows are short, the least important lines go
+///   first; the borders and key hints always stay. Never returns more lines
+///   than the terminal has rows.
 enum DashboardRenderer {
     static let minimumBoxWidth = 44
-    static let maximumBoxWidth = 80
+    static let maximumBoxWidth = 120
+    static let maximumGraphHeight = 8
     static let leftLabelWidth = 11
     static let rightLabelWidth = 9
 
     static func render(_ snapshot: DashboardSnapshot, size: TerminalSize, terminal: Terminal) -> [String] {
-        let renderer = Builder(snapshot: snapshot, terminal: terminal)
-        var lines: [String]
+        let builder = Builder(snapshot: snapshot, terminal: terminal)
+        let rows = max(size.rows, 1)
         if size.columns >= minimumBoxWidth {
-            lines = renderer.boxed(width: min(size.columns, maximumBoxWidth))
-        } else {
-            lines = renderer.compact(width: max(size.columns, 1))
+            let width = min(size.columns, maximumBoxWidth)
+            if let box = builder.boxed(width: width, rows: rows) {
+                let margin = String(repeating: " ", count: (size.columns - width) / 2)
+                return box.map { margin + $0 }
+            }
         }
-        if lines.count > size.rows {
-            lines = Array(lines.prefix(max(size.rows, 1)))
-        }
-        return lines
+        return builder.compact(width: max(size.columns, 1), rows: rows)
     }
 
     // MARK: - Builder
 
     private struct Builder {
+        /// A line of the layout. When rows run short, the highest `dropOrder`
+        /// goes first (bottom-most first among equals); 0 is never dropped.
+        struct Line {
+            let text: String
+            let dropOrder: Int
+
+            init(_ text: String, dropOrder: Int = 0) {
+                self.text = text
+                self.dropOrder = dropOrder
+            }
+        }
+
         let snapshot: DashboardSnapshot
         let terminal: Terminal
 
         private func dim(_ text: String) -> String { terminal.paint(text, 2) }
         private func bold(_ text: String) -> String { terminal.paint(text, 1) }
 
+        /// Drops lines until `lines` fits in `rows`, or returns `nil` if even the
+        /// essential lines don't fit.
+        private func fit(_ lines: [Line], into rows: Int) -> [Line]? {
+            var lines = lines
+            while lines.count > rows {
+                guard let worst = lines.map(\.dropOrder).max(), worst > 0,
+                    let index = lines.lastIndex(where: { $0.dropOrder == worst })
+                else { return nil }
+                lines.remove(at: index)
+            }
+            return lines
+        }
+
         // MARK: Boxed layout
 
-        func boxed(width: Int) -> [String] {
+        /// The bordered layout, or `nil` if the terminal is too short for it.
+        func boxed(width: Int, rows: Int) -> [String]? {
             let inner = width - 4  // "│ " + content + " │"
-            let targetText = bold(Format.celsius(snapshot.target))
-            var body: [String] = [""]
-            switch snapshot.mode {
-            case .chassis: body.append(twoColumns(inner, "Chassis", chassisText, "Target", targetText))
-            case .cpu: body.append(twoColumns(inner, "CPU", cpuText, "Target", targetText))
+            let chrome = 3  // Top border, bottom border, key hints.
+            var body = boxBody(inner, graphHeight: 1)
+            let spare = rows - chrome - body.count
+            if spare > 0 {
+                body = boxBody(inner, graphHeight: min(1 + spare, DashboardRenderer.maximumGraphHeight))
             }
-            body.append(contentsOf: historyRows(inner))
-            body.append("")
-            body.append(effortRow(inner))
-            body.append("")
-            switch snapshot.mode {
-            case .chassis: body.append(twoColumns(inner, "CPU", cpuText, "CPU aim", aimText))
-            case .cpu: body.append(twoColumns(inner, "Battery", chassisText, "", ""))
-            }
-            body.append(twoColumns(inner, "Fans", fansText, "Power", powerText))
-            body.append(twoColumns(inner, "Thermal", thermalText, "Cores", "\(snapshot.workers)"))
-            body.append(twoColumns(inner, "Time left", timeLeftText, "Session", sessionText))
-            body.append("")
-            body.append(TextLayout.truncate(noteText, to: inner, ellipsis: "…"))
+            guard let fitted = fit(body, into: rows - chrome) else { return nil }
 
             var lines = [topBorder(width)]
-            lines += body.map { dim("│") + " " + TextLayout.padRight($0, to: inner) + " " + dim("│") }
+            lines += fitted.map { dim("│") + " " + TextLayout.padRight($0.text, to: inner) + " " + dim("│") }
             lines.append(dim("╰" + String(repeating: "─", count: width - 2) + "╯"))
             lines.append(footer(width))
             return lines
+        }
+
+        private func boxBody(_ inner: Int, graphHeight: Int) -> [Line] {
+            let spacer = Line("", dropOrder: 4)
+            let targetText = bold(Format.celsius(snapshot.target))
+            var body = [spacer]
+            switch snapshot.mode {
+            case .chassis: body.append(Line(twoColumns(inner, "Chassis", chassisText, "Target", targetText)))
+            case .cpu: body.append(Line(twoColumns(inner, "CPU", cpuText, "Target", targetText)))
+            }
+            body += historyRows(inner, height: graphHeight)
+            body.append(spacer)
+            body.append(Line(effortRow(inner)))
+            body.append(spacer)
+            switch snapshot.mode {
+            case .chassis:
+                body.append(Line(twoColumns(inner, "CPU", cpuText, "CPU aim", aimText), dropOrder: 2))
+            case .cpu:
+                body.append(Line(twoColumns(inner, "Battery", chassisText, "", ""), dropOrder: 2))
+            }
+            body.append(Line(twoColumns(inner, "Fans", fansText, "Power", powerText), dropOrder: 1))
+            body.append(
+                Line(twoColumns(inner, "Thermal", thermalText, "Cores", "\(snapshot.workers)"), dropOrder: 2))
+            body.append(Line(twoColumns(inner, "Time left", timeLeftText, "Session", sessionText)))
+            body.append(spacer)
+            let note = noteText
+            body.append(Line(TextLayout.truncate(note, to: inner, ellipsis: "…"), dropOrder: note.isEmpty ? 4 : 1))
+            return body
         }
 
         private func topBorder(_ width: Int) -> String {
@@ -103,26 +150,30 @@ enum DashboardRenderer {
             return left + right
         }
 
-        private func historyRows(_ inner: Int) -> [String] {
+        /// The history graph, `height` rows tall, plus a caption line.
+        private func historyRows(_ inner: Int, height: Int) -> [Line] {
             let indent = leftLabelWidth
             let graphWidth = inner - indent
             let recent = Array(snapshot.history.suffix(graphWidth))
             // The chassis moves by a degree or two; don't let noise look dramatic.
             let span = snapshot.mode == .chassis ? 2.0 : 5.0
-            let graph = Sparkline.render(recent, width: graphWidth, minimumSpan: span)
+            let graph = Sparkline.rows(recent, width: graphWidth, height: height, minimumSpan: span)
             let colour = recent.last.map { targetColour($0) } ?? 2
-            let graphRow = dim(TextLayout.padRight("History", to: indent)) + terminal.paint(graph, colour)
+            var lines = graph.enumerated().map { index, row in
+                let label = index == 0 ? "History" : ""
+                return Line(dim(TextLayout.padRight(label, to: indent)) + terminal.paint(row, colour))
+            }
 
             guard let low = recent.min(), let high = recent.max() else {
-                return [graphRow, ""]
+                lines.append(Line("", dropOrder: 3))
+                return lines
             }
             let caption = "last \(recent.count) s"
             let range = "\(Format.celsius(low)) – \(Format.celsius(high))"
             let gap = max(graphWidth - caption.count - range.count, 1)
-            return [
-                graphRow,
-                String(repeating: " ", count: indent) + dim(caption + String(repeating: " ", count: gap) + range),
-            ]
+            let text = String(repeating: " ", count: indent) + dim(caption + String(repeating: " ", count: gap) + range)
+            lines.append(Line(text, dropOrder: 3))
+            return lines
         }
 
         private func effortRow(_ inner: Int) -> String {
@@ -139,19 +190,33 @@ enum DashboardRenderer {
 
         // MARK: Compact layout
 
-        func compact(width: Int) -> [String] {
-            var lines = [bold("Sahara") + " " + snapshot.mode.rawValue + " " + label + " " + stateText, ""]
+        /// Unbordered lines for narrow or short terminals. Always fits: the key
+        /// hints stay on the last line however few rows there are.
+        func compact(width: Int, rows: Int) -> [String] {
             let effort = "\(Int(((snapshot.isPaused ? 0 : snapshot.report?.duty ?? 0) * 100).rounded()))%"
             let primary: (String, String) = snapshot.mode == .chassis ? ("Chassis", chassisText) : ("CPU", cpuText)
             let secondary: (String, String) = snapshot.mode == .chassis ? ("CPU", cpuText) : ("Battery", chassisText)
-            let rows: [(String, String)] = [
-                primary, ("Target", Format.celsius(snapshot.target)), ("Effort", effort), secondary,
-                ("Fans", fansText), ("Thermal", thermalText), ("Left", timeLeftText),
+            func row(_ label: String, _ value: String, dropOrder: Int = 0) -> Line {
+                Line(dim(TextLayout.padRight(label, to: 8)) + value, dropOrder: dropOrder)
+            }
+            let note = noteText
+            var lines = [
+                Line(bold("Sahara") + " " + snapshot.mode.rawValue + " " + label + " " + stateText),
+                Line("", dropOrder: 4),
+                row(primary.0, primary.1),
+                row("Target", Format.celsius(snapshot.target), dropOrder: 1),
+                row("Effort", effort, dropOrder: 1),
+                row(secondary.0, secondary.1, dropOrder: 2),
+                row("Fans", fansText, dropOrder: 2),
+                row("Thermal", thermalText, dropOrder: 2),
+                row("Left", timeLeftText),
+                Line(TextLayout.truncate(note, to: width, ellipsis: "…"), dropOrder: note.isEmpty ? 4 : 1),
             ]
-            lines += rows.map { dim(TextLayout.padRight($0.0, to: 8)) + $0.1 }
-            lines.append(TextLayout.truncate(noteText, to: width, ellipsis: "…"))
-            lines.append(dim(compactHints(width)))
-            return lines.map { TextLayout.truncate($0, to: width) }
+            // Leave the last row for the key hints.
+            let room = max(rows - 1, 0)
+            lines = fit(lines, into: room) ?? Array(lines.prefix(room))
+            lines.append(Line(dim(compactHints(width))))
+            return lines.map { TextLayout.truncate($0.text, to: width) }
         }
 
         /// Key hints for narrow terminals; the way to quit is always shown.

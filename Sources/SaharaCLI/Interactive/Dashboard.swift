@@ -47,6 +47,11 @@ final class Dashboard: @unchecked Sendable {
         }
     }
 
+    /// Redraws with the current state, for example after a resize.
+    func redraw() {
+        lock.withLock { draw() }
+    }
+
     /// Stops all further drawing. Call before leaving the alternate screen.
     func close() {
         lock.withLock { isClosed = true }

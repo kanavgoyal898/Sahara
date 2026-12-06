@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- The dashboard responds to the terminal's size: it redraws the moment the window
+  is resized, grows to 120 columns (centred on wider terminals), gives spare rows
+  to a taller history graph (up to 8 rows), and in short windows drops spacing and
+  secondary rows first instead of cutting off the bottom, so the key hints always
+  show.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
