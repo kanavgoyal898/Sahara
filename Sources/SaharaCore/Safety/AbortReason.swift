@@ -25,7 +25,7 @@ public enum AbortReason: Sendable, Equatable, CustomStringConvertible {
         case .sensorFailure:
             "Temperature sensors stopped responding."
         case .chassisSensorUnavailable:
-            "Chassis mode needs a battery temperature sensor, and none was found. Use --mode cpu."
+            "Couldn't read the case (battery) temperature that Sahara steers by."
         }
     }
 

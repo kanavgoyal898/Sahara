@@ -103,7 +103,7 @@ struct DashboardRendererTests {
         #expect(lines[lines.count - 2].contains("╰"))
         #expect(lines.last?.contains("quit") == true)
         // The essentials survive; spacers and secondary rows go first.
-        #expect(lines.contains { $0.contains("Chassis") })
+        #expect(lines.contains { $0.contains("Case") })
         #expect(lines.contains { $0.contains("Effort") })
         #expect(lines.contains { $0.contains("Time left") })
         #expect(!lines.contains { $0.contains("Thermal") })

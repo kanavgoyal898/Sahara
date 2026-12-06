@@ -26,7 +26,7 @@ struct ScheduleListCommand: ParsableCommand {
         let columns = [
             "\(schedule.start)",
             TextLayout.padRight(schedule.days.description, to: 13),
-            TextLayout.padRight("\(schedule.mode.rawValue) \(what)", to: 15),
+            TextLayout.padRight(what, to: 8),
             TextLayout.padRight(Format.celsius(schedule.targetCelsius), to: 8),
             "for \(Format.clock(schedule.duration))",
         ]

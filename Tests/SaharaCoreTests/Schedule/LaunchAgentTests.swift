@@ -27,7 +27,7 @@ struct LaunchAgentTests {
 
     @Test(arguments: [ScheduleDays.daily, .weekdays, .weekends, ScheduleDays.parse("tue,sun") ?? .daily])
     func roundTripsThroughAPropertyListFile(days: ScheduleDays) throws {
-        let original = WarmupSchedule(start: ClockTime.at(6, 5), days: days, mode: .cpu, target: 68)
+        let original = WarmupSchedule(start: ClockTime.at(6, 5), days: days, target: 35)
         let data = try LaunchAgent.encode(LaunchAgent.propertyList(for: original, executable: "/s", logFile: "/l"))
         #expect(LaunchAgent.decode(data) == original)
         #expect(LaunchAgent.executable(in: data) == "/s")

@@ -32,7 +32,7 @@ struct StatusCommand: ParsableCommand {
         terminal.line("Sahara status")
         let fans = SMCFanSource().read()
         terminal.line("  CPU die      " + describeCPU(snapshot))
-        terminal.line("  Chassis      " + (snapshot?.battery.map { "\(Format.celsius($0)) (battery)" } ?? "n/a"))
+        terminal.line("  Case         " + (snapshot?.battery.map { "\(Format.celsius($0)) (battery)" } ?? "n/a"))
         terminal.line("  Fans         " + describeFans(fans))
         terminal.line("  Thermal      \(system.thermalLevel)")
         terminal.line("  Power        " + Format.power(power))
@@ -57,7 +57,7 @@ struct StatusCommand: ParsableCommand {
             let note = warning.map { " (\($0))" } ?? ""
             terminal.line("  Ready        yes, up to \(Int(maxDuty * 100))% effort\(note)")
             if snapshot?.battery == nil {
-                terminal.line("               chassis mode unavailable (no battery sensor); cpu mode only")
+                terminal.line("               no battery sensor, so Sahara steers by the CPU on this Mac")
             }
         case .abort(let reason):
             terminal.line("  Ready        no — \(reason)")

@@ -5,7 +5,7 @@
 [![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
 
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
-puts a gentle, closed-loop load on your CPU to warm the chassis up — and watches the
+puts a closed-loop load on your CPU and GPU to warm the whole case up — and watches the
 temperatures the whole time so it never overheats your Mac.
 
 ```
@@ -65,9 +65,8 @@ To uninstall, run `brew uninstall sahara`, `make uninstall`, or delete the `saha
 
 ```sh
 sahara                         # setup menu, then the live dashboard
-sahara start --preset toasty   # warm the whole case (chassis mode, the default)
-sahara start --mode cpu        # steer by CPU temperature instead
-sahara start --target 35 -d 1h # custom target and duration (10s–2h)
+sahara start --preset toasty   # cozy (32 °C) · warm (34 °C) · toasty (36 °C)
+sahara start --target 35 -d 1h # custom case temperature and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara start --gentle          # low priority, two cores free, no GPU
 sahara start --no-gpu          # heat with the CPU only
@@ -78,25 +77,27 @@ sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
-### Modes
+### How it warms
 
-Heat comes from the processor near the hinge, and it takes time to spread through
-the aluminium. Sahara has two ways to steer it:
+Heat comes from the chip near the hinge, and it takes time to spread through the
+aluminium. Sahara steers by the battery temperature, which sits under the palm
+rests, so it warms the whole case rather than just the hinge. It runs every core
+and the GPU, keeps raising the chip's heat while the case is below target, and
+eases off only if the fans reach full speed. From cold, the case reaches the cozy
+target in about 15 minutes.
 
-| Mode | Steers by | Presets (cozy · warm · toasty) | Default length |
-|------|-----------|--------------------------------|----------------|
-| `chassis` (default) | Battery temperature, a proxy for the palm rests and underside | 32 · 34 · 36 °C (range 30–37 °C) | 45 min |
-| `cpu` | Hottest CPU die sensor | 65 · 72 · 80 °C (range 40–85 °C) | 30 min |
+| Preset | Case temperature |
+|--------|------------------|
+| `cozy` (default) | 32 °C |
+| `warm` | 34 °C |
+| `toasty` | 36 °C |
 
-Chassis mode warms the whole case gently. It raises the CPU's aim while the
-chassis is below target, and eases off when the fans speed up, because fan
-airflow carries heat out of the vents instead of into the case. Expect the case to
-take about 30 minutes to warm from cold (a test run went from 21 °C to 31 °C in
-25 minutes). To put out enough heat, chassis mode uses every core by default. CPU mode heats faster, but mostly near the hinge.
+`--target` sets a custom case temperature from 30 to 37 °C. Sessions last 45
+minutes unless you choose otherwise. On Macs without a battery temperature sensor
+(desktop Macs), Sahara steers by the CPU instead, with matching presets.
 
-Running `sahara` with no options in a terminal opens a short menu to pick the mode,
-warmth and duration. Passing any of `--mode`, `--preset`, `--target` or
-`--duration` skips it.
+Running `sahara` with no options in a terminal opens a short menu to pick warmth
+and duration. Passing any of `--preset`, `--target` or `--duration` skips it.
 
 The dashboard fits whatever terminal it's in and redraws the moment you resize it.
 A taller window gets a taller temperature graph, and a short one drops spacing
@@ -127,8 +128,7 @@ sahara schedule list
 sahara schedule remove 8:30                         # or --all
 ```
 
-`--ready-by` starts early by how long warming takes: 30 minutes in chassis mode,
-5 in cpu mode. Days can be `daily` (the default), `weekdays`, `weekends`, or a
+`--ready-by` starts early by how long warming takes, 30 minutes. Days can be `daily` (the default), `weekdays`, `weekends`, or a
 list such as `mon,wed,fri`. Adding the same time and days again replaces that
 schedule.
 
@@ -162,16 +162,16 @@ them can stop the heating.
 | Layer | Behaviour |
 |-------|-----------|
 | **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
-| **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Chassis targets are clamped to 30–37 °C, below the 40 °C battery stop. In chassis mode the CPU aim stays within 55–82 °C, below the CPU ceiling. |
+| **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Case targets are clamped to 30–37 °C, below the 40 °C battery stop, and the CPU aim that warms the case stays within 55–82 °C, below the CPU ceiling. |
 | **Emergency stop** | Stops if any chip die sensor (CPU or GPU) reaches 95 °C or the battery reaches 40 °C. |
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
 | **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
-| **Time limit** | Defaults to 45 minutes (chassis) or 30 minutes (cpu); the maximum is 2 hours. |
+| **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
 | **GPU** | Heats in short ~2 ms batches so the screen keeps drawing, with the same effort level and 3 s watchdog as the CPU. A GPU error stops it for the session, and Sahara says so. `--no-gpu` turns it off. |
-| **Stays usable** | Workers run at user-initiated priority, below the interface's own threads. CPU mode leaves two cores free; chassis mode uses every core. `--gentle` drops to low priority, leaves two cores free and skips the GPU. |
+| **Stays usable** | Workers run at user-initiated priority, below the interface's own threads. Every core is used by default. `--gentle` drops to low priority, leaves two cores free and skips the GPU. |
 
 ## How it works
 
@@ -181,7 +181,7 @@ Every second, Sahara runs one pass of this control loop:
 flowchart LR
     S["Sensors<br/>IOHID die and battery temps,<br/>SMC fan speeds,<br/>macOS thermal state, power"]
     P{"Safety policy"}
-    O["Chassis controller<br/>(chassis mode only)<br/>sets the CPU aim"]
+    O["Case controller<br/>sets the CPU aim"]
     C["PI controller<br/>duty 0 to 1"]
     L["Load generator<br/>N threads: spin duty x 100 ms,<br/>sleep the rest"]
     X(["Stop: load to zero,<br/>workers joined"])
@@ -194,10 +194,10 @@ flowchart LR
     L -. "heat" .-> S
 ```
 
-In cpu mode the CPU aim is simply the target. In chassis mode the chassis
-controller raises the aim while the battery is below target, lowers it (three
-times faster) once it's above, and backs off whenever the fans run well above
-their minimum.
+The case controller raises the CPU aim while the battery is below target, lowers it
+(three times faster) once it's above, and backs off if the fans near full speed
+(or pass 45% of their range with `--quiet`). On Macs without a battery sensor the
+CPU aim is simply the target.
 
 The safety checks run in this order on every tick, and the first one that fails
 stops the session:

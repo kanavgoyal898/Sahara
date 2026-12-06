@@ -3,7 +3,7 @@ import SaharaCore
 /// Everything the dashboard shows, captured at one moment.
 struct DashboardSnapshot {
     var mode: HeatMode
-    /// Target for `mode`: chassis (battery) or CPU temperature.
+    /// What this Mac steers by, chosen from its sensors. Not shown as a choice.
     var target: Double
     var isPaused: Bool
     var isStopping: Bool
@@ -104,7 +104,7 @@ enum DashboardRenderer {
             let targetText = bold(Format.celsius(snapshot.target))
             var body = [spacer]
             switch snapshot.mode {
-            case .chassis: body.append(Line(twoColumns(inner, "Chassis", chassisText, "Target", targetText)))
+            case .chassis: body.append(Line(twoColumns(inner, "Case", chassisText, "Target", targetText)))
             case .cpu: body.append(Line(twoColumns(inner, "CPU", cpuText, "Target", targetText)))
             }
             body += historyRows(inner, height: graphHeight)
@@ -115,7 +115,7 @@ enum DashboardRenderer {
             case .chassis:
                 body.append(Line(twoColumns(inner, "CPU", cpuText, "CPU aim", aimText), dropOrder: 2))
             case .cpu:
-                body.append(Line(twoColumns(inner, "Battery", chassisText, "", ""), dropOrder: 2))
+                body.append(Line(twoColumns(inner, "Case", chassisText, "", ""), dropOrder: 2))
             }
             body.append(Line(twoColumns(inner, "Fans", fansText, "Power", powerText), dropOrder: 1))
             body.append(
@@ -131,7 +131,7 @@ enum DashboardRenderer {
             let left = dim("╭─ ") + bold("Sahara") + " "
             // Drop detail from the left of the title until it fits.
             let candidates = [
-                [snapshot.mode.rawValue, label, stateText], [label, stateText], [stateText],
+                [label, stateText], [stateText],
             ]
             var right = ""
             var fill = 1
@@ -195,14 +195,14 @@ enum DashboardRenderer {
         /// hints stay on the last line however few rows there are.
         func compact(width: Int, rows: Int) -> [String] {
             let effort = "\(Int(((snapshot.isPaused ? 0 : snapshot.report?.duty ?? 0) * 100).rounded()))%"
-            let primary: (String, String) = snapshot.mode == .chassis ? ("Chassis", chassisText) : ("CPU", cpuText)
-            let secondary: (String, String) = snapshot.mode == .chassis ? ("CPU", cpuText) : ("Battery", chassisText)
+            let primary: (String, String) = snapshot.mode == .chassis ? ("Case", chassisText) : ("CPU", cpuText)
+            let secondary: (String, String) = snapshot.mode == .chassis ? ("CPU", cpuText) : ("Case", chassisText)
             func row(_ label: String, _ value: String, dropOrder: Int = 0) -> Line {
                 Line(dim(TextLayout.padRight(label, to: 8)) + value, dropOrder: dropOrder)
             }
             let note = noteText
             var lines = [
-                Line(bold("Sahara") + " " + snapshot.mode.rawValue + " " + label + " " + stateText),
+                Line(bold("Sahara") + " " + label + " " + stateText),
                 Line("", dropOrder: 4),
                 row(primary.0, primary.1),
                 row("Target", Format.celsius(snapshot.target), dropOrder: 1),
@@ -238,11 +238,11 @@ enum DashboardRenderer {
 
         private var cpuText: String {
             guard let cpu = snapshot.report?.readings.cpuCelsius else { return dim("--") }
-            // In cpu mode the CPU is what's being steered, so colour it against the target.
+            // When the CPU is what's being steered, colour it against the target.
             return snapshot.mode == .cpu ? terminal.paint(Format.celsius(cpu), targetColour(cpu)) : Format.celsius(cpu)
         }
 
-        /// Battery temperature: the chassis reading.
+        /// Battery temperature, which stands in for the case temperature.
         private var chassisText: String {
             guard let chassis = snapshot.report?.readings.batteryCelsius else { return dim("--") }
             return snapshot.mode == .chassis

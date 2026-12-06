@@ -1,4 +1,5 @@
-/// What Sahara steers by.
+/// What Sahara steers by. Chosen automatically (see `suited(to:)`); people
+/// only ever see the case temperature.
 public enum HeatMode: String, CaseIterable, Sendable {
     /// Warm the whole case: steer by battery temperature, which sits under the
     /// palm rests, and hold back when the fans speed up so heat stays inside.
@@ -49,5 +50,11 @@ public enum HeatMode: String, CaseIterable, Sendable {
         case .chassis: 45 * 60
         case .cpu: 30 * 60
         }
+    }
+
+    /// Steer by the case (battery) temperature when there's a sensor for it,
+    /// and by the CPU otherwise (for example on desktop Macs).
+    public static func suited(to readings: Readings) -> HeatMode {
+        readings.batteryCelsius == nil ? .cpu : .chassis
     }
 }

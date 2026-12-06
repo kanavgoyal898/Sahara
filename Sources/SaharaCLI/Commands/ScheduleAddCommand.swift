@@ -8,7 +8,7 @@ struct ScheduleAddCommand: ParsableCommand {
         abstract: "Schedule a warm-up.",
         discussion: """
             Give the time to start, or use --ready-by for when the Mac should already be
-            warm: Sahara then starts 30 minutes earlier in chassis mode, 5 in cpu mode.
+            warm: Sahara then starts 30 minutes earlier.
             Adding the same start time and days again replaces that schedule.
 
             Examples:
@@ -27,8 +27,11 @@ struct ScheduleAddCommand: ParsableCommand {
     @Option(help: "daily (default), weekdays, weekends, or days such as mon,wed,fri.")
     var days = "daily"
 
-    @Option(name: .shortAndLong, help: "chassis (default) or cpu.")
-    var mode = HeatMode.chassis
+    /// No longer needed; accepted and ignored for older scripts.
+    @Option(name: .long, help: .hidden)
+    var mode: String?
+
+    private var heatMode: HeatMode { .chassis }
 
     @Option(name: .shortAndLong, help: "cozy (default), warm or toasty.")
     var preset = Preset.cozy
@@ -36,7 +39,7 @@ struct ScheduleAddCommand: ParsableCommand {
     @Option(name: .shortAndLong, help: "Custom target in °C. Overrides --preset.")
     var target: Double?
 
-    @Option(name: .shortAndLong, help: "How long to run, e.g. 45m or 1h (max 2h). Default: 45m chassis, 30m cpu.")
+    @Option(name: .shortAndLong, help: "How long to run, e.g. 45m or 1h (max 2h). Default: 45m.")
     var duration: String?
 
     func validate() throws {
@@ -68,16 +71,19 @@ struct ScheduleAddCommand: ParsableCommand {
         let schedule: WarmupSchedule
         if let readyBy, let ready = ClockTime.parse(readyBy) {
             schedule = .ready(
-                by: ready, days: days, mode: mode, preset: preset, target: target, duration: seconds)
+                by: ready, days: days, mode: heatMode, preset: preset, target: target, duration: seconds)
         } else if let time, let start = ClockTime.parse(time) {
             schedule = WarmupSchedule(
-                start: start, days: days, mode: mode, preset: preset, target: target, duration: seconds)
+                start: start, days: days, mode: heatMode, preset: preset, target: target, duration: seconds)
         } else {
             throw ValidationError("Give either a start time (sahara schedule add 8:30) or --ready-by 8:30.")
         }
-        if let target, SafetyLimits.clampTarget(target, for: mode).wasClamped {
+        if mode != nil {
+            terminal.warn("--mode is no longer needed and is ignored: warm-ups always warm the case.")
+        }
+        if let target, SafetyLimits.clampTarget(target, for: heatMode).wasClamped {
             terminal.warn(
-                "Target \(Format.celsius(target)) is outside the safe \(mode.rawValue) range; "
+                "Target \(Format.celsius(target)) is outside the safe range; "
                     + "using \(Format.celsius(schedule.targetCelsius)).")
         }
 
@@ -101,7 +107,7 @@ struct ScheduleAddCommand: ParsableCommand {
 
         let what = schedule.target == nil ? schedule.preset.rawValue : "custom"
         var headline =
-            "Scheduled: \(what) \(schedule.mode.rawValue) warm-up to \(Format.celsius(schedule.targetCelsius)) "
+            "Scheduled: \(what) warm-up to \(Format.celsius(schedule.targetCelsius)) "
             + "at \(schedule.start) \(Self.on(schedule.days)), for \(Format.clock(schedule.duration))"
         if readyBy != nil { headline += ", warm by about \(schedule.readyAt)" }
         terminal.line(headline + ".")
