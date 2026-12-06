@@ -69,7 +69,6 @@ sahara start --preset toasty   # cozy (32 °C) · warm (34 °C) · toasty (36 °
 sahara start --target 35 -d 1h # custom case temperature and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
 sahara start --gentle          # low priority, two cores free, no GPU
-sahara start --no-gpu          # heat with the CPU only
 sahara start --quiet           # ease off before the fans get loud
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
@@ -170,7 +169,7 @@ them can stop the heating.
 | **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
-| **GPU** | Heats in short ~2 ms batches so the screen keeps drawing, with the same effort level and 3 s watchdog as the CPU. A GPU error stops it for the session, and Sahara says so. `--no-gpu` turns it off. |
+| **GPU** | Heats in short ~2 ms batches so the screen keeps drawing, with the same effort level and 3 s watchdog as the CPU. A GPU error stops it for the session, and Sahara says so. `--gentle` leaves it out. |
 | **Stays usable** | Workers run at user-initiated priority, below the interface's own threads. Every core is used by default. `--gentle` drops to low priority, leaves two cores free and skips the GPU. |
 
 ## How it works

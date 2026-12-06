@@ -56,10 +56,6 @@ struct StartCommand: ParsableCommand {
         name: .shortAndLong, help: "Worker threads (default: every core).")
     var cores: Int?
 
-    @Flag(
-        name: .customLong("no-gpu"), help: "Heat with the CPU only. The GPU adds heat but can make animations stutter.")
-    var noGPU = false
-
     @Flag(help: "Ease off once the fans pass 45% of their range. Quieter, but slower.")
     var quiet = false
 
@@ -154,9 +150,8 @@ struct StartCommand: ParsableCommand {
         }
 
         let workers = cores ?? (gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount)
-        let wantsGPU = !noGPU && !gentle
-        let gpu = wantsGPU ? GPULoadGenerator() : nil
-        if wantsGPU && gpu == nil {
+        let gpu = gentle ? nil : GPULoadGenerator()
+        if !gentle && gpu == nil {
             terminal.warn("No usable GPU found; heating with the CPU only.")
         }
         let session = makeSession(

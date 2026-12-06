@@ -4,12 +4,14 @@ import Testing
 
 @Suite("Start command arguments")
 struct StartCommandTests {
-    @Test(arguments: [["--mode", "cpu"], ["--mode", "gpu"], ["--mode=chassis"], ["-m", "cpu"]])
-    func thereIsNoModeToChoose(arguments: [String]) {
+    @Test(arguments: [
+        ["--mode", "cpu"], ["--mode", "gpu"], ["--mode=chassis"], ["-m", "cpu"], ["--no-gpu"], ["--no-cpu"],
+    ])
+    func thereIsNoChoiceOfHowToHeat(arguments: [String]) {
         #expect(throws: (any Error).self) { _ = try StartCommand.parse(arguments) }
     }
 
-    @Test(arguments: [[], ["--preset", "warm"], ["-t", "35", "-d", "1h"], ["--gentle"], ["--no-gpu", "--quiet"]])
+    @Test(arguments: [[], ["--preset", "warm"], ["-t", "35", "-d", "1h"], ["--gentle"], ["--quiet"]])
     func acceptsTheWarmthOptions(arguments: [String]) {
         #expect(throws: Never.self) { _ = try StartCommand.parse(arguments) }
     }

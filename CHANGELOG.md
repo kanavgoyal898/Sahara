@@ -14,10 +14,12 @@ All notable changes to this project are documented here. The format is based on
   "chassis" now reads "case". The `--mode`/`-m` option is gone from `start` and
   `schedule add`. Scheduled warm-ups saved by 0.4.0 (which passed `--mode`) are
   rewritten automatically the next time `sahara start` or `sahara schedule` runs.
+- `--no-gpu`. Sahara always heats with both the CPU and the GPU; `--gentle` is the
+  one way to go easy on a busy Mac (low priority, two cores free, no GPU).
 
 ### Added
 - GPU heating with Metal: short compute batches driven by the same effort level
-  and watchdog as the CPU. On by default; `--no-gpu` turns it off. `sahara status`
+  and watchdog as the CPU. Always on, except with `--gentle`. `sahara status`
   shows whether the GPU can be used.
 - `--gentle`: low priority, two cores left free and no GPU, for when the Mac is busy.
 
