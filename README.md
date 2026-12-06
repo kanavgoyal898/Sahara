@@ -94,6 +94,12 @@ Running `sahara` with no options in a terminal opens a short menu to pick the mo
 warmth and duration. Passing any of `--mode`, `--preset`, `--target` or
 `--duration` skips it.
 
+The dashboard fits whatever terminal it's in and redraws the moment you resize it.
+A taller window gets a taller temperature graph, and a short one drops spacing
+and secondary rows first, so the key hints are always visible. On wide terminals
+the box grows to 120 columns and is centred beyond that; below 44 columns it
+switches to a compact view.
+
 While a session runs, the dashboard responds to these keys:
 
 | Key | Action |

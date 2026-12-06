@@ -53,7 +53,9 @@ struct DashboardRendererTests {
     @Test(arguments: [44, 60, 80, 120, 200], [false, true])
     func everyBoxLineHasTheSameWidth(columns: Int, colours: Bool) {
         let terminal = Terminal(isInteractive: colours)
-        let expected = min(columns, DashboardRenderer.maximumBoxWidth)
+        let boxWidth = min(columns, DashboardRenderer.maximumBoxWidth)
+        // Boxes narrower than the terminal are centred.
+        let expected = (columns - boxWidth) / 2 + boxWidth
         for state in Self.states {
             let lines = DashboardRenderer.render(
                 state, size: TerminalSize(columns: columns, rows: 40), terminal: terminal)
@@ -77,10 +79,51 @@ struct DashboardRendererTests {
         }
     }
 
-    @Test func neverDrawsMoreLinesThanTheTerminalHas() {
+    @Test(arguments: [30, 60, 80, 120, 200])
+    func neverDrawsMoreLinesThanTheTerminalHasAndAlwaysShowsHowToQuit(columns: Int) {
+        for state in Self.states {
+            for rows in 1...60 {
+                let lines = DashboardRenderer.render(
+                    state, size: TerminalSize(columns: columns, rows: rows), terminal: Terminal(isInteractive: true))
+                #expect(lines.count <= rows, "\(lines.count) lines in \(rows) rows")
+                #expect(lines.last?.contains("q") == true)
+                #expect(lines.allSatisfy { TextLayout.width($0) <= columns })
+            }
+        }
+    }
+
+    @Test func shortTerminalsKeepTheBoxIntactByDroppingDetail() {
         let lines = DashboardRenderer.render(
-            Self.states[1], size: TerminalSize(columns: 80, rows: 6), terminal: Terminal(isInteractive: false))
-        #expect(lines.count == 6)
+            Self.states[4], size: TerminalSize(columns: 80, rows: 10), terminal: Terminal(isInteractive: false))
+        #expect(lines.count <= 10)
+        #expect(lines.first?.contains("╭") == true)
+        #expect(lines[lines.count - 2].contains("╰"))
+        #expect(lines.last?.contains("quit") == true)
+        // The essentials survive; spacers and secondary rows go first.
+        #expect(lines.contains { $0.contains("Chassis") })
+        #expect(lines.contains { $0.contains("Effort") })
+        #expect(lines.contains { $0.contains("Time left") })
+        #expect(!lines.contains { $0.contains("Thermal") })
+    }
+
+    @Test func tallTerminalsGetATallerGraph() {
+        let terminal = Terminal(isInteractive: false)
+        func graphRows(_ rows: Int) -> Int {
+            let lines = DashboardRenderer.render(
+                Self.states[1], size: TerminalSize(columns: 80, rows: rows), terminal: terminal)
+            // Graph rows hold block characters and sit between History and the caption.
+            return lines.filter { $0.contains { Sparkline.levels.contains($0) } && !$0.contains("Effort") }.count
+        }
+        #expect(graphRows(24) > 1)
+        #expect(graphRows(60) == DashboardRenderer.maximumGraphHeight)
+        #expect(graphRows(14) <= 1)
+    }
+
+    @Test func wideTerminalsCentreTheBox() {
+        let lines = DashboardRenderer.render(
+            Self.states[1], size: TerminalSize(columns: 200, rows: 40), terminal: Terminal(isInteractive: false))
+        let margin = (200 - DashboardRenderer.maximumBoxWidth) / 2
+        #expect(lines[0].hasPrefix(String(repeating: " ", count: margin) + "╭"))
     }
 
     @Test func showsStateAndLabelInTheTitleBar() {

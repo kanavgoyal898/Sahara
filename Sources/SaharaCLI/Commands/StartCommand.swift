@@ -195,9 +195,10 @@ struct StartCommand: ParsableCommand {
             guard let command = KeyCommand(key) else { return }
             dashboard.flash(command.apply(to: control))
         }
+        let resize = ResizeMonitor(onResize: dashboard.redraw)
         defer {
             keys.stop()
-            withExtendedLifetime(interrupt) {}
+            withExtendedLifetime((interrupt, resize)) {}
         }
 
         dashboard.flash(control.mode == .chassis ? "Warming up. A cold case takes about 30 minutes." : "Warming up...")
