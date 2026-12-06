@@ -11,7 +11,7 @@ struct Sahara: ParsableCommand {
             macOS reports thermal pressure, the CPU or battery gets too hot, Low Power
             Mode is on, or you're on battery without --allow-battery.
             """,
-        version: "0.2.0",
+        version: "0.3.0",
         subcommands: [StartCommand.self, StatusCommand.self],
         defaultSubcommand: StartCommand.self
     )
