@@ -3,8 +3,8 @@ import os
 
 /// Generates CPU heat with duty-cycled busy loops on background threads.
 ///
-/// Each worker alternates between spinning for `duty × period` and sleeping
-/// for the remainder. Workers run at utility QoS so interactive work wins,
+/// Each worker alternates between running `HeatKernel` for `duty × period`
+/// and sleeping for the remainder. Workers run at utility QoS so interactive work wins,
 /// and they exit on their own if the controller's heartbeat goes stale —
 /// a hung control loop can never leave the CPU pinned.
 public final class LoadGenerator: LoadSink, @unchecked Sendable {
@@ -84,7 +84,7 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
     private func work() {
         let periodNanos = UInt64(period * 1_000_000_000)
         let timeoutNanos = UInt64(heartbeatTimeout * 1_000_000_000)
-        var sink = 1.000_001
+        var kernel = HeatKernel()
 
         while true {
             let (duty, running, heartbeat) = state.withLock { ($0.duty, $0.running, $0.lastHeartbeat) }
@@ -101,7 +101,7 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
 
             let busyUntil = cycleStart + UInt64(Double(periodNanos) * duty)
             while DispatchTime.now().uptimeNanoseconds < busyUntil {
-                for _ in 0..<2_000 { sink = sink * 0.999_999_9 + 1e-7 }
+                kernel.run(rounds: 500)  // About a microsecond: the duty stays precise.
             }
 
             let elapsed = DispatchTime.now().uptimeNanoseconds &- cycleStart
@@ -109,12 +109,12 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
                 Thread.sleep(forTimeInterval: Double(periodNanos - elapsed) / 1_000_000_000)
             }
         }
-        blackHole(sink)
+        blackHole(kernel.checksum)
     }
 }
 
 /// Keeps a value observable so the optimiser cannot delete the busy loop.
 @inline(never)
-private func blackHole(_ value: Double) {
+private func blackHole(_ value: Float) {
     if value.isNaN { FileHandle.standardError.write(Data("\(value)".utf8)) }
 }

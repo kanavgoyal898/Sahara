@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Heavier load per core: workers now run 16 independent vector arithmetic chains
+  instead of one dependent scalar chain, which left most of each core idle. In a
+  60-second benchmark on an M3 Pro this did about 34 times the arithmetic and
+  heated the chip about 1.5 times faster at the same effort. Effort control, the
+  watchdog and every safety check are unchanged.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
