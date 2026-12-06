@@ -38,9 +38,10 @@ struct StartCommand: ParsableCommand {
         return "\(Int(range.lowerBound))–\(Int(range.upperBound)) °C"
     }
 
-    /// No longer needed: Sahara picks what to steer by. Still accepted (and
-    /// ignored) so scripts and schedules made by older versions keep working.
-    @Option(name: .long, help: .hidden)
+    /// No longer needed: Sahara picks what to steer by. Still accepted with any
+    /// value (and ignored) so scripts and schedules made by older versions keep
+    /// working, including the old short form `-m`.
+    @Option(name: [.customLong("mode"), .customShort("m")], help: .hidden)
     var mode: String?
 
     @Option(name: .shortAndLong, help: "Warmth level: \(Preset.allCases.map(\.rawValue).joined(separator: ", ")).")

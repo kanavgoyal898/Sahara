@@ -27,8 +27,8 @@ struct ScheduleAddCommand: ParsableCommand {
     @Option(help: "daily (default), weekdays, weekends, or days such as mon,wed,fri.")
     var days = "daily"
 
-    /// No longer needed; accepted and ignored for older scripts.
-    @Option(name: .long, help: .hidden)
+    /// No longer needed; accepted with any value and ignored, for older scripts.
+    @Option(name: [.customLong("mode"), .customShort("m")], help: .hidden)
     var mode: String?
 
     private var heatMode: HeatMode { .chassis }
