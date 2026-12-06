@@ -65,6 +65,17 @@ struct StartCommand: ParsableCommand {
         name: .shortAndLong, help: "Worker threads (default: every core for chassis, all but two for cpu).")
     var cores: Int?
 
+    @Flag(
+        name: .customLong("no-gpu"), help: "Heat with the CPU only. The GPU adds heat but can make animations stutter.")
+    var noGPU = false
+
+    @Flag(
+        help: """
+            Go easy on a busy Mac: low priority, two cores left free and no GPU. \
+            Warms more slowly.
+            """)
+    var gentle = false
+
     @Flag(help: "Allow running on battery power (still stops below 30%).")
     var allowBattery = false
 
@@ -106,7 +117,8 @@ struct StartCommand: ParsableCommand {
 
         // Refuse before asking any questions if it can't run anyway.
         let probe = makeSession(
-            mode: .cpu, target: Self.defaultPreset.target(for: .cpu), duration: 60, limits: limits, workers: 1)
+            mode: .cpu, target: Self.defaultPreset.target(for: .cpu), duration: 60, limits: limits, workers: 1,
+            gpu: nil)
         let initial = probe.sample()
         if case .abort(let reason) = SafetyPolicy(limits: limits).evaluate(initial) {
             terminal.error("Not starting: \(reason)")
@@ -139,9 +151,19 @@ struct StartCommand: ParsableCommand {
             seconds = choice.duration
         }
 
-        let workers = cores ?? mode.defaultWorkerCount
+        let workers = cores ?? (gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount)
+        let wantsGPU = !noGPU && !gentle
+        let gpu = wantsGPU ? GPULoadGenerator() : nil
+        if wantsGPU && gpu == nil {
+            terminal.warn("No usable GPU found; heating with the CPU only.")
+        }
         let session = makeSession(
-            mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers)
+            mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers, gpu: gpu,
+            priority: gentle ? .utility : .userInitiated)
+        let hardware: @Sendable () -> String = {
+            guard let gpu else { return Format.cores(workers) }
+            return Format.cores(workers) + (gpu.hasFailed ? " (GPU stopped)" : " + GPU")
+        }
         // Check again right before generating load: conditions may have changed
         // while the setup menu was open, and chassis mode needs a battery sensor.
         if case .abort(let reason) = session.preflight() {
@@ -153,33 +175,39 @@ struct StartCommand: ParsableCommand {
         let control = SessionControl(targetCelsius: targetCelsius, mode: mode)
         let summary =
             interactive
-            ? runWithDashboard(session, control: control, workers: workers, terminal: terminal)
+            ? runWithDashboard(session, control: control, hardware: hardware, terminal: terminal)
             : runWithLog(
-                session, control: control, label: label, seconds: seconds, workers: workers, terminal: terminal)
+                session, control: control, label: label, seconds: seconds, hardware: hardware, terminal: terminal)
 
         terminal.line(Format.summary(summary))
+        if gpu?.hasFailed == true {
+            terminal.warn("The GPU reported an error partway through, so heating continued on the CPU only.")
+        }
         if case .aborted = summary.outcome {
             throw ExitCode(3)
         }
     }
 
     private func makeSession(
-        mode: HeatMode, target: Double, duration: Double, limits: SafetyLimits, workers: Int
+        mode: HeatMode, target: Double, duration: Double, limits: SafetyLimits, workers: Int,
+        gpu: GPULoadGenerator?, priority: QualityOfService = .userInitiated
     ) -> HeatSession {
-        HeatSession(
+        let cpu = LoadGenerator(workerCount: workers, qualityOfService: priority)
+        return HeatSession(
             config: SessionConfig(mode: mode, targetCelsius: target, duration: duration, limits: limits),
             temperatures: HIDTemperatureSource(),
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),
             fans: SMCFanSource(),
-            load: LoadGenerator(workerCount: workers)
+            load: gpu.map { CompositeLoad([cpu, $0]) } ?? cpu
         )
     }
 
     private func runWithDashboard(
-        _ session: HeatSession, control: SessionControl, workers: Int, terminal: Terminal
+        _ session: HeatSession, control: SessionControl, hardware: @escaping @Sendable () -> String,
+        terminal: Terminal
     ) -> SessionSummary {
-        let dashboard = Dashboard(terminal: terminal, control: control, workers: workers)
+        let dashboard = Dashboard(terminal: terminal, control: control, hardware: hardware)
         let cleanUp: @Sendable () -> Void = {
             dashboard.close()  // No late redraws onto the normal screen.
             Screen.write(Screen.leaveAlternate)
@@ -212,13 +240,14 @@ struct StartCommand: ParsableCommand {
     }
 
     private func runWithLog(
-        _ session: HeatSession, control: SessionControl, label: String, seconds: Double, workers: Int,
+        _ session: HeatSession, control: SessionControl, label: String, seconds: Double,
+        hardware: @Sendable () -> String,
         terminal: Terminal
     ) -> SessionSummary {
         let what = control.mode == .chassis ? "chassis" : "CPU"
         terminal.line(
             "Sahara \(label): \(what) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) "
-                + "on \(Format.cores(workers)). Ctrl-C to stop."
+                + "on \(hardware()). Ctrl-C to stop."
         )
         let interrupt = InterruptMonitor(onInterrupt: { control.requestStop() })
         let view = LiveView(terminal: terminal, label: label)

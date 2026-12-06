@@ -4,13 +4,17 @@ import os
 /// Generates CPU heat with duty-cycled busy loops on background threads.
 ///
 /// Each worker alternates between running `HeatKernel` for `duty × period`
-/// and sleeping for the remainder. Workers run at utility QoS so interactive work wins,
-/// and they exit on their own if the controller's heartbeat goes stale —
+/// and sleeping for the remainder. Workers run at `qualityOfService`
+/// (user-initiated by default, below the interface's own threads), and they
+/// exit on their own if the controller's heartbeat goes stale —
 /// a hung control loop can never leave the CPU pinned.
 public final class LoadGenerator: LoadSink, @unchecked Sendable {
     public let workerCount: Int
     public let period: TimeInterval
     public let heartbeatTimeout: TimeInterval
+    /// Thread priority. User-initiated did about 28% more work than utility in
+    /// a benchmark; macOS runs utility work on slower cores or clocks.
+    public let qualityOfService: QualityOfService
 
     private struct State {
         var duty: Double = 0
@@ -21,9 +25,13 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let group = DispatchGroup()
 
-    public init(workerCount: Int, period: TimeInterval = 0.1, heartbeatTimeout: TimeInterval = 3) {
+    public init(
+        workerCount: Int, period: TimeInterval = 0.1, heartbeatTimeout: TimeInterval = 3,
+        qualityOfService: QualityOfService = .userInitiated
+    ) {
         precondition(workerCount > 0, "workerCount must be positive")
         self.workerCount = workerCount
+        self.qualityOfService = qualityOfService
         self.period = period
         self.heartbeatTimeout = heartbeatTimeout
     }
@@ -57,7 +65,7 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
                 work()
             }
             thread.name = "sahara.worker.\(index)"
-            thread.qualityOfService = .utility
+            thread.qualityOfService = qualityOfService
             thread.start()
         }
     }

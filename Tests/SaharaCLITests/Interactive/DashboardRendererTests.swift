@@ -22,31 +22,34 @@ struct DashboardRendererTests {
     static let states: [DashboardSnapshot] = [
         // Before the first tick.
         DashboardSnapshot(
-            mode: .cpu, target: 65, isPaused: false, isStopping: false, workers: 9, report: nil, history: [],
+            mode: .cpu, target: 65, isPaused: false, isStopping: false, hardware: "9 cores + GPU", report: nil,
+            history: [],
             message: "Warming up..."),
         // Running with a full history.
         DashboardSnapshot(
-            mode: .cpu, target: 72, isPaused: false, isStopping: false, workers: 9, report: report(),
+            mode: .cpu, target: 72, isPaused: false, isStopping: false, hardware: "9 cores + GPU", report: report(),
             history: (0..<200).map { 60 + Double($0 % 13) }, message: nil),
         // Paused, custom target, short history.
         DashboardSnapshot(
-            mode: .cpu, target: 73, isPaused: true, isStopping: false, workers: 1, report: report(duty: 0),
+            mode: .cpu, target: 73, isPaused: true, isStopping: false, hardware: "1 cores + GPU",
+            report: report(duty: 0),
             history: [60, 61, 62], message: "Paused. Press p to resume."),
         // Stopping with a long warning and no CPU sensor.
         DashboardSnapshot(
-            mode: .cpu, target: 85, isPaused: false, isStopping: true, workers: 12,
+            mode: .cpu, target: 85, isPaused: false, isStopping: true, hardware: "12 cores + GPU",
             report: report(
                 cpu: nil, duty: 1, maxDuty: 0.4,
                 warning: String(repeating: "no CPU temperature, limited to 40% ", count: 5)),
             history: [], message: nil),
         // Chassis mode, running, busy fans.
         DashboardSnapshot(
-            mode: .chassis, target: 34, isPaused: false, isStopping: false, workers: 9,
+            mode: .chassis, target: 34, isPaused: false, isStopping: false, hardware: "9 cores + GPU",
             report: report(mode: .chassis, warning: "fans are up, easing off so heat stays in the case", fanRPM: 4400),
             history: (0..<200).map { 30 + Double($0) / 100 }, message: nil),
         // Chassis mode, before the first tick, custom target.
         DashboardSnapshot(
-            mode: .chassis, target: 35, isPaused: false, isStopping: true, workers: 1, report: nil, history: [],
+            mode: .chassis, target: 35, isPaused: false, isStopping: true, hardware: "1 cores + GPU", report: nil,
+            history: [],
             message: nil),
     ]
 

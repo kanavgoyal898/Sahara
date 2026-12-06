@@ -6,7 +6,8 @@
 ///   the aim falls (faster than it rose, since overshoot is the thing to avoid).
 /// - When the fans spin well above their minimum, heat is being blown out of
 ///   the vents rather than into the case, so the aim backs off instead of rising.
-/// - The aim always stays within `aimRange`, below the CPU target ceiling.
+/// - The aim always stays within `aimRange`, by default 55 °C to 3 °C below the
+///   CPU target ceiling, leaving room for overshoot before the emergency stop.
 /// - Without a chassis reading the aim holds steady; the safety policy still
 ///   applies to every tick.
 public struct ChassisController: Sendable {
@@ -23,12 +24,12 @@ public struct ChassisController: Sendable {
     public private(set) var aimCelsius: Double
 
     public init(
-        initialAim: Double = 65,
+        initialAim: Double = 75,
         riseRate: Double = 0.15,
         fallMultiplier: Double = 3,
-        fanLoadThreshold: Double = 0.25,
+        fanLoadThreshold: Double = 0.45,
         fanBackoffRate: Double = 0.5,
-        aimRange: ClosedRange<Double> = 55...80
+        aimRange: ClosedRange<Double> = 55...(SafetyLimits.targetCeiling - 3)
     ) {
         self.riseRate = riseRate
         self.fallMultiplier = fallMultiplier

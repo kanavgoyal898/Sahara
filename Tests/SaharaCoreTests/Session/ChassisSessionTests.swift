@@ -24,7 +24,7 @@ struct ChassisSessionTests {
         #expect(aims.count > 10)
         #expect(aims == aims.sorted())
         #expect(aims.last ?? 0 > aims.first ?? 0)
-        #expect(aims.allSatisfy { (55...80).contains($0) })
+        #expect(aims.allSatisfy { (55...82).contains($0) })
     }
 
     @Test func busyFansLowerTheAimAndExplainWhy() {

@@ -20,10 +20,11 @@ struct TemperatureSnapshotTests {
     }
 
     @Test func recognisesM1StyleClusterSensors() {
-        #expect(TemperatureSnapshot.isCPUDie("pACC MTR Temp Sensor0"))
-        #expect(TemperatureSnapshot.isCPUDie("eACC MTR Temp Sensor1"))
-        #expect(!TemperatureSnapshot.isCPUDie("GPU MTR Temp Sensor1"))
-        #expect(!TemperatureSnapshot.isCPUDie("PMU tcal"))
+        #expect(TemperatureSnapshot.isDieSensor("pACC MTR Temp Sensor0"))
+        #expect(TemperatureSnapshot.isDieSensor("eACC MTR Temp Sensor1"))
+        // Sahara heats the GPU too, so its sensors count toward the emergency stop.
+        #expect(TemperatureSnapshot.isDieSensor("GPU MTR Temp Sensor1"))
+        #expect(!TemperatureSnapshot.isDieSensor("PMU tcal"))
     }
 
     @Test func discardsImplausibleReadings() {

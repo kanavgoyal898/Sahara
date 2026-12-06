@@ -12,7 +12,7 @@ final class Dashboard: @unchecked Sendable {
 
     private let terminal: Terminal
     private let control: SessionControl
-    private let workers: Int
+    private let hardware: @Sendable () -> String
     private let lock = NSLock()
 
     private var report: TickReport?
@@ -21,10 +21,12 @@ final class Dashboard: @unchecked Sendable {
     private var lastSize: TerminalSize?
     private var isClosed = false
 
-    init(terminal: Terminal, control: SessionControl, workers: Int) {
+    /// - Parameter hardware: What's heating, such as "11 cores + GPU". Re-read
+    ///   on every redraw, so a GPU that stops shows up.
+    init(terminal: Terminal, control: SessionControl, hardware: @escaping @Sendable () -> String) {
         self.terminal = terminal
         self.control = control
-        self.workers = workers
+        self.hardware = hardware
     }
 
     func update(_ report: TickReport) {
@@ -76,7 +78,7 @@ final class Dashboard: @unchecked Sendable {
             target: control.targetCelsius,
             isPaused: control.isPaused,
             isStopping: control.isStopRequested,
-            workers: workers,
+            hardware: hardware(),
             report: report,
             history: history,
             message: message.flatMap { $0.expires > Date() ? $0.text : nil }

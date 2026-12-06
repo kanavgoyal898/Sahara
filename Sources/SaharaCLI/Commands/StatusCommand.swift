@@ -37,6 +37,9 @@ struct StatusCommand: ParsableCommand {
         terminal.line("  Thermal      \(system.thermalLevel)")
         terminal.line("  Power        " + Format.power(power))
         terminal.line("  Low Power    " + (system.isLowPowerModeEnabled ? "on" : "off"))
+        terminal.line(
+            "  GPU          "
+                + (GPULoadGenerator.usableDeviceName.map { "\($0) (used for heating)" } ?? "none usable (CPU only)"))
 
         let readings = Readings(
             cpuCelsius: snapshot?.cpuMax,
