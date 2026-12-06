@@ -61,7 +61,8 @@ struct StartCommand: ParsableCommand {
         help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m for chassis, 30m for cpu.")
     var duration: String?
 
-    @Option(name: .shortAndLong, help: "Worker threads (default: all cores but two).")
+    @Option(
+        name: .shortAndLong, help: "Worker threads (default: every core for chassis, all but two for cpu).")
     var cores: Int?
 
     @Flag(help: "Allow running on battery power (still stops below 30%).")
@@ -96,7 +97,6 @@ struct StartCommand: ParsableCommand {
         let terminal = Terminal()
         let interactive = !noInteractive && RawTerminal.isAvailable
         let limits = SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
-        let workers = cores ?? LoadGenerator.defaultWorkerCount
 
         // Refuse before asking any questions if it can't run anyway.
         let probe = makeSession(
@@ -133,6 +133,7 @@ struct StartCommand: ParsableCommand {
             seconds = choice.duration
         }
 
+        let workers = cores ?? mode.defaultWorkerCount
         let session = makeSession(
             mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers)
         // Check again right before generating load: conditions may have changed
@@ -199,7 +200,7 @@ struct StartCommand: ParsableCommand {
             withExtendedLifetime(interrupt) {}
         }
 
-        dashboard.flash(control.mode == .chassis ? "Warming up. The case takes a few minutes." : "Warming up...")
+        dashboard.flash(control.mode == .chassis ? "Warming up. A cold case takes about 30 minutes." : "Warming up...")
         return session.run(control: control, onTick: dashboard.update)
     }
 

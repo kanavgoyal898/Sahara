@@ -31,4 +31,10 @@ struct LoadGeneratorTests {
         let cores = ProcessInfo.processInfo.activeProcessorCount
         #expect(LoadGenerator.defaultWorkerCount == max(1, cores - 2))
     }
+
+    @Test func chassisModeUsesEveryCoreOnThisMac() {
+        let cores = ProcessInfo.processInfo.activeProcessorCount
+        #expect(HeatMode.chassis.defaultWorkerCount == cores)
+        #expect(HeatMode.cpu.defaultWorkerCount == LoadGenerator.defaultWorkerCount)
+    }
 }

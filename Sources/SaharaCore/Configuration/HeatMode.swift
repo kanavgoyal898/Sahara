@@ -22,6 +22,18 @@ public enum HeatMode: String, CaseIterable, Sendable {
         }
     }
 
+    /// Default number of worker threads, read from this Mac at run time.
+    ///
+    /// Chassis mode uses every core: a live run with two cores free held the CPU
+    /// near 70 °C at full effort, too little heat to warm the case quickly.
+    /// Workers still run at utility QoS, so apps keep priority.
+    public var defaultWorkerCount: Int {
+        switch self {
+        case .chassis: LoadGenerator.allCoresWorkerCount
+        case .cpu: LoadGenerator.defaultWorkerCount
+        }
+    }
+
     /// Default session length. Heat takes a while to soak into the case.
     public var defaultDuration: Double {
         switch self {

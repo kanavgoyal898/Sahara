@@ -87,7 +87,8 @@ the aluminium. Sahara has two ways to steer it:
 Chassis mode warms the whole case gently. It raises the CPU's aim while the
 chassis is below target, and eases off when the fans speed up, because fan
 airflow carries heat out of the vents instead of into the case. Expect the case to
-take 10–20 minutes to warm up. CPU mode heats faster, but mostly near the hinge.
+take about 30 minutes to warm from cold (a test run went from 21 °C to 31 °C in
+25 minutes). To put out enough heat, chassis mode uses every core by default. CPU mode heats faster, but mostly near the hinge.
 
 Running `sahara` with no options in a terminal opens a short menu to pick the mode,
 warmth and duration. Passing any of `--mode`, `--preset`, `--target` or
@@ -126,7 +127,7 @@ them can stop the heating.
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
 | **Time limit** | Defaults to 45 minutes (chassis) or 30 minutes (cpu); the maximum is 2 hours. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
-| **Stays usable** | By default two cores stay free, and workers run at utility QoS so your apps come first. |
+| **Stays usable** | Workers run at utility QoS so your apps come first. CPU mode also leaves two cores free; chassis mode uses every core by default (`--cores` lowers it). |
 
 ## How it works
 

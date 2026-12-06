@@ -30,9 +30,14 @@ public final class LoadGenerator: LoadSink, @unchecked Sendable {
 
     deinit { stop() }
 
+    /// Every core this Mac has available.
+    public static var allCoresWorkerCount: Int {
+        max(1, ProcessInfo.processInfo.activeProcessorCount)
+    }
+
     /// Recommended worker count: leave two cores free for the user.
     public static var defaultWorkerCount: Int {
-        max(1, ProcessInfo.processInfo.activeProcessorCount - 2)
+        max(1, allCoresWorkerCount - 2)
     }
 
     public func start() {
