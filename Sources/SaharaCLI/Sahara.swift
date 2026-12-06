@@ -12,7 +12,7 @@ struct Sahara: ParsableCommand {
             Mode is on, or you're on battery without --allow-battery.
             """,
         version: "0.3.0",
-        subcommands: [StartCommand.self, StatusCommand.self],
+        subcommands: [StartCommand.self, StatusCommand.self, ScheduleCommand.self],
         defaultSubcommand: StartCommand.self
     )
 }
