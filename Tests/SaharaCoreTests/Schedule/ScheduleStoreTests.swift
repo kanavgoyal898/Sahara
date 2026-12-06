@@ -13,7 +13,7 @@ struct ScheduleStoreTests {
             logDirectory: root.appendingPathComponent("Logs"), services: services)
     }
 
-    func at(_ hour: Int, _ minute: Int = 0) -> ClockTime { ClockTime(hour: hour, minute: minute)! }
+    func at(_ hour: Int, _ minute: Int = 0) -> ClockTime { ClockTime.at(hour, minute) }
 
     @Test func addWritesAndLoadsTheJob() throws {
         defer { try? FileManager.default.removeItem(at: root) }

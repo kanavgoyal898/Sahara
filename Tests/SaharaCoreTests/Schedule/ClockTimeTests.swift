@@ -18,13 +18,13 @@ struct ClockTimeTests {
     }
 
     @Test func addingWrapsAcrossMidnight() {
-        let early = ClockTime(hour: 0, minute: 15)!
-        #expect(early.adding(minutes: -30) == (ClockTime(hour: 23, minute: 45)!, -1))
-        #expect(ClockTime(hour: 23, minute: 50)!.adding(minutes: 20) == (ClockTime(hour: 0, minute: 10)!, 1))
-        #expect(ClockTime(hour: 9, minute: 0)!.adding(minutes: -30) == (ClockTime(hour: 8, minute: 30)!, 0))
+        let early = ClockTime.at(0, 15)
+        #expect(early.adding(minutes: -30) == (ClockTime.at(23, 45), -1))
+        #expect(ClockTime.at(23, 50).adding(minutes: 20) == (ClockTime.at(0, 10), 1))
+        #expect(ClockTime.at(9, 0).adding(minutes: -30) == (ClockTime.at(8, 30), 0))
     }
 
     @Test func describesAsTwentyFourHour() {
-        #expect(ClockTime(hour: 7, minute: 5)!.description == "07:05")
+        #expect(ClockTime.at(7, 5).description == "07:05")
     }
 }

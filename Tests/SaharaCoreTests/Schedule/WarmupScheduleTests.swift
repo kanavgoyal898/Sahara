@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Warm-up schedule")
 struct WarmupScheduleTests {
-    let eight = ClockTime(hour: 8, minute: 0)!
+    let eight = ClockTime.at(8, 0)
 
     @Test func defaultsToACozyChassisWarmUpOfTheModesLength() {
         let schedule = WarmupSchedule(start: eight)
@@ -15,15 +15,15 @@ struct WarmupScheduleTests {
     }
 
     @Test func readyByStartsEarlyByTheModesLead() {
-        let chassis = WarmupSchedule.ready(by: ClockTime(hour: 8, minute: 30)!)
+        let chassis = WarmupSchedule.ready(by: ClockTime.at(8, 30))
         #expect(chassis.start == eight)
         #expect(chassis.readyAt == ClockTime(hour: 8, minute: 30))
-        let cpu = WarmupSchedule.ready(by: ClockTime(hour: 8, minute: 30)!, mode: .cpu)
+        let cpu = WarmupSchedule.ready(by: ClockTime.at(8, 30), mode: .cpu)
         #expect(cpu.start == ClockTime(hour: 8, minute: 25))
     }
 
     @Test func readyByJustAfterMidnightMovesToThePreviousDays() {
-        let schedule = WarmupSchedule.ready(by: ClockTime(hour: 0, minute: 10)!, days: .weekdays)
+        let schedule = WarmupSchedule.ready(by: ClockTime.at(0, 10), days: .weekdays)
         #expect(schedule.start == ClockTime(hour: 23, minute: 40))
         #expect(schedule.days.weekdays == [7, 1, 2, 3, 4])
     }

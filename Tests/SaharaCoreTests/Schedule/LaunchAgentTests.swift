@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Launch agent")
 struct LaunchAgentTests {
-    let schedule = WarmupSchedule(start: ClockTime(hour: 7, minute: 45)!, days: .weekdays, preset: .warm)
+    let schedule = WarmupSchedule(start: ClockTime.at(7, 45), days: .weekdays, preset: .warm)
 
     @Test func describesAWeeklyCalendarJob() throws {
         let plist = LaunchAgent.propertyList(for: schedule, executable: "/opt/homebrew/bin/sahara", logFile: "/l.log")
@@ -19,15 +19,15 @@ struct LaunchAgentTests {
     }
 
     @Test func dailyJobsUseOneIntervalWithoutAWeekday() throws {
-        let daily = WarmupSchedule(start: ClockTime(hour: 7, minute: 45)!)
+        let daily = WarmupSchedule(start: ClockTime.at(7, 45))
         let plist = LaunchAgent.propertyList(for: daily, executable: "/s", logFile: "/l")
         let intervals = try #require(plist["StartCalendarInterval"] as? [[String: Int]])
         #expect(intervals == [["Hour": 7, "Minute": 45]])
     }
 
-    @Test(arguments: [ScheduleDays.daily, .weekdays, .weekends, ScheduleDays([2, 7])!])
+    @Test(arguments: [ScheduleDays.daily, .weekdays, .weekends, ScheduleDays.parse("tue,sun") ?? .daily])
     func roundTripsThroughAPropertyListFile(days: ScheduleDays) throws {
-        let original = WarmupSchedule(start: ClockTime(hour: 6, minute: 5)!, days: days, mode: .cpu, target: 68)
+        let original = WarmupSchedule(start: ClockTime.at(6, 5), days: days, mode: .cpu, target: 68)
         let data = try LaunchAgent.encode(LaunchAgent.propertyList(for: original, executable: "/s", logFile: "/l"))
         #expect(LaunchAgent.decode(data) == original)
         #expect(LaunchAgent.executable(in: data) == "/s")
