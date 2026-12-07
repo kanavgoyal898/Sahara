@@ -6,16 +6,7 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-### Removed
-- The choice between chassis and cpu modes. Sahara always warms the whole case,
-  steering by battery temperature, and picks CPU steering by itself on Macs
-  without a battery sensor. Presets and `--target` are case temperatures; the
-  setup menu, dashboard, help and `status` no longer mention modes, and
-  "chassis" now reads "case". The `--mode`/`-m` option is gone from `start` and
-  `schedule add`. Scheduled warm-ups saved by 0.4.0 (which passed `--mode`) are
-  rewritten automatically the next time `sahara start` or `sahara schedule` runs.
-- `--no-gpu` and `--cores`. Sahara always heats with every core and the GPU; `--gentle` is the
-  one way to go easy on a busy Mac (low priority, two cores free, no GPU).
+## [0.5.0] - 2026-12-07
 
 ### Added
 - GPU heating with Metal: short compute batches driven by the same effort level
@@ -36,6 +27,17 @@ All notable changes to this project are documented here. The format is based on
   60-second benchmark on an M3 Pro this did about 34 times the arithmetic and
   heated the chip about 1.5 times faster at the same effort. Effort control, the
   watchdog and every safety check are unchanged.
+
+### Removed
+- The choice between chassis and cpu modes. Sahara always warms the whole case,
+  steering by battery temperature, and picks CPU steering by itself on Macs
+  without a battery sensor. Presets and `--target` are case temperatures; the
+  setup menu, dashboard, help and `status` no longer mention modes, and
+  "chassis" now reads "case". The `--mode`/`-m` option is gone from `start` and
+  `schedule add`. Scheduled warm-ups saved by 0.4.0 (which passed `--mode`) are
+  rewritten automatically the next time `sahara start` or `sahara schedule` runs.
+- `--no-gpu` and `--cores`. Sahara always heats with every core and the GPU; `--gentle` is the
+  one way to go easy on a busy Mac (low priority, two cores free, no GPU).
 
 ## [0.4.0] - 2026-12-06
 
@@ -109,7 +111,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.1.0...v0.2.0
