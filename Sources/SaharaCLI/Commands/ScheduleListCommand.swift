@@ -7,6 +7,10 @@ struct ScheduleListCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
+        let updated = ScheduleStore.standard().migrateLegacyJobs()
+        if updated > 0 {
+            terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
+        }
         let entries = ScheduleStore.standard().entries()
         guard !entries.isEmpty else {
             terminal.line("No warm-ups scheduled. Add one with: sahara schedule add 8:30")
@@ -26,7 +30,7 @@ struct ScheduleListCommand: ParsableCommand {
         let columns = [
             "\(schedule.start)",
             TextLayout.padRight(schedule.days.description, to: 13),
-            TextLayout.padRight("\(schedule.mode.rawValue) \(what)", to: 15),
+            TextLayout.padRight(what, to: 8),
             TextLayout.padRight(Format.celsius(schedule.targetCelsius), to: 8),
             "for \(Format.clock(schedule.duration))",
         ]

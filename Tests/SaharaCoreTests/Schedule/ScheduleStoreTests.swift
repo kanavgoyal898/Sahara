@@ -70,6 +70,29 @@ struct ScheduleStoreTests {
         #expect(services.snapshot.unloaded.last == drop.label)
     }
 
+    @Test func migratesSchedulesThatStillPassMode() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let services = RecordingServices()
+        let store = store(services)
+        let schedule = WarmupSchedule(start: at(8), days: .weekdays, preset: .warm)
+        // A job file as v0.4.0 wrote it, with --mode.
+        var plist = LaunchAgent.propertyList(for: schedule, executable: "/opt/homebrew/bin/sahara", logFile: "/l")
+        plist["ProgramArguments"] = [
+            "/opt/homebrew/bin/sahara", "start", "--no-interactive", "--mode", "chassis", "--preset", "warm",
+            "--duration", "45m",
+        ]
+        try FileManager.default.createDirectory(at: store.agentsDirectory, withIntermediateDirectories: true)
+        try LaunchAgent.encode(plist).write(to: store.fileURL(for: schedule))
+
+        #expect(store.migrateLegacyJobs() == 1)
+        let data = try Data(contentsOf: store.fileURL(for: schedule))
+        #expect(!LaunchAgent.hasLegacyArguments(data))
+        #expect(LaunchAgent.executable(in: data) == "/opt/homebrew/bin/sahara")  // Keeps its program.
+        #expect(store.list() == [schedule])
+        #expect(services.snapshot.loaded == [schedule.label + ".plist"])
+        #expect(store.migrateLegacyJobs() == 0)  // Nothing left to do.
+    }
+
     @Test func listIsEmptyWithoutADirectory() {
         #expect(store(RecordingServices()).list().isEmpty)
     }

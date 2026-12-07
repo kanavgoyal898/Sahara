@@ -7,17 +7,14 @@ struct StartCommand: ParsableCommand {
         commandName: "start",
         abstract: "Start warming.",
         discussion: """
-            Modes:
-              chassis  Warm the whole case (default). Steers by battery temperature,
-                       which sits under the palm rests, and eases off when the fans
-                       speed up so the heat stays inside instead of leaving the vents.
-              cpu      Steer by CPU temperature. Warms faster, but mostly near the hinge.
+            Sahara warms the whole case. It steers by the battery temperature, which
+            sits under the palm rests, using every core and the GPU, and eases off if
+            the fans reach full speed. (Macs without a battery sensor steer by the CPU.)
 
-            Preset targets:
-                      chassis   cpu
-              cozy    \(Self.presetColumn(.cozy))
-              warm    \(Self.presetColumn(.warm))
-              toasty  \(Self.presetColumn(.toasty))
+            Presets, as case temperature:
+              cozy    \(Self.presetText(.cozy))
+              warm    \(Self.presetText(.warm))
+              toasty  \(Self.presetText(.toasty))
 
             In a terminal, running with no options opens a short setup menu, and the
             session shows a live dashboard you can control with the keyboard:
@@ -31,45 +28,31 @@ struct StartCommand: ParsableCommand {
     )
 
     static let defaultPreset = Preset.cozy
-    static let defaultMode = HeatMode.chassis
 
-    private static func presetColumn(_ preset: Preset) -> String {
-        "\(Int(preset.target(for: .chassis))) °C     \(Int(preset.target(for: .cpu))) °C"
+    private static func presetText(_ preset: Preset) -> String {
+        "\(Int(preset.target(for: .chassis))) °C"
     }
 
-    private static func rangeText(_ mode: HeatMode) -> String {
-        "\(Int(mode.targetRange.lowerBound))–\(Int(mode.targetRange.upperBound))"
+    private static var caseRange: String {
+        let range = HeatMode.chassis.targetRange
+        return "\(Int(range.lowerBound))–\(Int(range.upperBound)) °C"
     }
-
-    @Option(name: .shortAndLong, help: "What to steer by: chassis (default) or cpu.")
-    var mode: HeatMode?
 
     @Option(name: .shortAndLong, help: "Warmth level: \(Preset.allCases.map(\.rawValue).joined(separator: ", ")).")
     var preset: Preset?
 
     @Option(
         name: .shortAndLong,
-        help: ArgumentHelp(
-            "Custom target in °C. Overrides --preset.",
-            discussion: "chassis: \(Self.rangeText(.chassis)) °C (battery); cpu: \(Self.rangeText(.cpu)) °C."
-        )
+        help: "Custom case temperature in °C (\(Self.caseRange)). Overrides --preset."
     )
     var target: Double?
 
     @Option(
         name: .shortAndLong,
-        help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m for chassis, 30m for cpu.")
+        help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m.")
     var duration: String?
 
-    @Option(
-        name: .shortAndLong, help: "Worker threads (default: every core for chassis, all but two for cpu).")
-    var cores: Int?
-
-    @Flag(
-        name: .customLong("no-gpu"), help: "Heat with the CPU only. The GPU adds heat but can make animations stutter.")
-    var noGPU = false
-
-    @Flag(help: "In chassis mode, ease off once the fans pass 45% of their range. Quieter, but slower.")
+    @Flag(help: "Ease off once the fans pass 45% of their range. Quieter, but slower.")
     var quiet = false
 
     @Flag(
@@ -96,12 +79,6 @@ struct StartCommand: ParsableCommand {
                 throw ValidationError(error.description)
             }
         }
-        if let cores {
-            let available = ProcessInfo.processInfo.activeProcessorCount
-            guard (1...available).contains(cores) else {
-                throw ValidationError("--cores must be between 1 and \(available).")
-            }
-        }
         if let target, !target.isFinite {
             throw ValidationError("--target must be a number.")
         }
@@ -115,6 +92,10 @@ struct StartCommand: ParsableCommand {
             throw ExitCode(2)
         }
         defer { withExtendedLifetime(lock) {} }
+        let updated = ScheduleStore.standard().migrateLegacyJobs()
+        if updated > 0 {
+            terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
+        }
         let interactive = !noInteractive && RawTerminal.isAvailable
         let limits = SafetyLimits(allowBattery: allowBattery, allowLowPowerMode: allowLowPower)
 
@@ -128,36 +109,39 @@ struct StartCommand: ParsableCommand {
             throw ExitCode(2)
         }
 
-        var mode = self.mode ?? Self.defaultMode
+        let mode = HeatMode.suited(to: initial)
+        if mode == .cpu && target != nil {
+            terminal.error(
+                "This Mac has no battery temperature sensor, so Sahara steers by the CPU. "
+                    + "Use --preset instead of --target.")
+            throw ExitCode(2)
+        }
         var targetCelsius = (preset ?? Self.defaultPreset).target(for: mode)
         var seconds = try duration.map { try SessionDuration.parse($0) } ?? mode.defaultDuration
         if let target {
             let (clamped, wasClamped) = SafetyLimits.clampTarget(target, for: mode)
             if wasClamped {
                 terminal.warn(
-                    "Target \(Format.celsius(target)) is outside the safe \(mode.rawValue) range "
-                        + "(\(Self.rangeText(mode)) °C); using \(Format.celsius(clamped)).")
+                    "Target \(Format.celsius(target)) is outside the safe range (\(Self.caseRange)); "
+                        + "using \(Format.celsius(clamped)).")
             }
             targetCelsius = clamped
         }
 
-        let usesWizard = interactive && self.mode == nil && preset == nil && target == nil && duration == nil
+        let usesWizard = interactive && preset == nil && target == nil && duration == nil
         if usesWizard {
             let wizard = SetupWizard(terminal: terminal)
-            guard let choice = wizard.run(currentCPU: initial.cpuCelsius, currentChassis: initial.batteryCelsius)
-            else {
+            guard let choice = wizard.run(mode: mode, current: mode.controlledCelsius(initial)) else {
                 terminal.line("Cancelled.")
                 return
             }
-            mode = choice.mode
             targetCelsius = choice.targetCelsius
             seconds = choice.duration
         }
 
-        let workers = cores ?? (gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount)
-        let wantsGPU = !noGPU && !gentle
-        let gpu = wantsGPU ? GPULoadGenerator() : nil
-        if wantsGPU && gpu == nil {
+        let workers = gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount
+        let gpu = gentle ? nil : GPULoadGenerator()
+        if !gentle && gpu == nil {
             terminal.warn("No usable GPU found; heating with the CPU only.")
         }
         let session = makeSession(
@@ -170,7 +154,7 @@ struct StartCommand: ParsableCommand {
             return Format.cores(workers) + (gpu.hasFailed ? " (GPU stopped)" : " + GPU")
         }
         // Check again right before generating load: conditions may have changed
-        // while the setup menu was open, and chassis mode needs a battery sensor.
+        // while the setup menu was open.
         if case .abort(let reason) = session.preflight() {
             terminal.error("Not starting: \(reason)")
             throw ExitCode(2)
@@ -252,7 +236,7 @@ struct StartCommand: ParsableCommand {
         hardware: @Sendable () -> String,
         terminal: Terminal
     ) -> SessionSummary {
-        let what = control.mode == .chassis ? "chassis" : "CPU"
+        let what = control.mode == .chassis ? "case" : "CPU"
         terminal.line(
             "Sahara \(label): \(what) → \(Format.celsius(control.targetCelsius)) for \(Format.clock(seconds)) "
                 + "on \(hardware()). Ctrl-C to stop."

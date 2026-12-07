@@ -18,8 +18,6 @@ struct WarmupScheduleTests {
         let chassis = WarmupSchedule.ready(by: ClockTime.at(8, 30))
         #expect(chassis.start == eight)
         #expect(chassis.readyAt == ClockTime(hour: 8, minute: 30))
-        let cpu = WarmupSchedule.ready(by: ClockTime.at(8, 30), mode: .cpu)
-        #expect(cpu.start == ClockTime(hour: 8, minute: 25))
     }
 
     @Test func readyByJustAfterMidnightMovesToThePreviousDays() {
@@ -30,28 +28,31 @@ struct WarmupScheduleTests {
 
     @Test func customTargetsAreClampedToTheModesRange() {
         #expect(WarmupSchedule(start: eight, target: 50).targetCelsius == SafetyLimits.chassisTargetCeiling)
-        #expect(WarmupSchedule(start: eight, mode: .cpu, target: 70).targetCelsius == 70)
+        #expect(WarmupSchedule(start: eight, target: 35).targetCelsius == 35)
     }
 
     @Test func argumentsRunAnUnattendedSession() {
         let schedule = WarmupSchedule(start: eight, preset: .warm, duration: 3600)
         #expect(
             schedule.arguments == [
-                "start", "--no-interactive", "--mode", "chassis", "--preset", "warm", "--duration", "60m",
+                "start", "--no-interactive", "--preset", "warm", "--duration", "60m",
             ])
-        let custom = WarmupSchedule(start: eight, mode: .cpu, target: 70.5, duration: 90)
-        #expect(custom.arguments.suffix(4) == ["--target", "70.5", "--duration", "90s"])
+        let custom = WarmupSchedule(start: eight, target: 35.5, duration: 90)
+        #expect(custom.arguments.suffix(4) == ["--target", "35.5", "--duration", "90s"])
     }
 
     @Test func argumentsRoundTrip() {
         for schedule in [
             WarmupSchedule(start: eight, preset: .toasty, duration: 5400),
-            WarmupSchedule(start: eight, days: .weekends, mode: .cpu, target: 66, duration: 1200),
+            WarmupSchedule(start: eight, days: .weekends, target: 33, duration: 1200),
         ] {
             #expect(
                 WarmupSchedule(arguments: schedule.arguments, start: schedule.start, days: schedule.days) == schedule)
         }
         #expect(WarmupSchedule(arguments: ["status"], start: eight, days: .daily) == nil)
+        // Schedules saved by older versions carried --mode; they still load.
+        let legacy = ["start", "--no-interactive", "--mode", "cpu", "--preset", "warm", "--duration", "45m"]
+        #expect(WarmupSchedule(arguments: legacy, start: eight, days: .daily)?.preset == .warm)
     }
 
     @Test func labelsAreUniquePerStartAndDays() {

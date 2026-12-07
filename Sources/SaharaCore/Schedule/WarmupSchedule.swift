@@ -51,7 +51,8 @@ public struct WarmupSchedule: Equatable, Sendable {
 
     /// Arguments for `sahara` that run this warm-up unattended.
     public var arguments: [String] {
-        var arguments = ["start", "--no-interactive", "--mode", mode.rawValue]
+        // What to steer by is chosen at run time, so it isn't stored.
+        var arguments = ["start", "--no-interactive"]
         if let target {
             arguments += ["--target", String(format: "%g", target)]
         } else {
@@ -68,7 +69,8 @@ public struct WarmupSchedule: Equatable, Sendable {
         func value(_ flag: String) -> String? {
             arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
         }
-        let mode = value("--mode").flatMap(HeatMode.init(rawValue:)) ?? .cpu
+        // v0.4.0 stored --mode; it's ignored here and dropped on migration.
+        let mode = HeatMode.chassis
         let preset = value("--preset").flatMap(Preset.init(rawValue:)) ?? .cozy
         let target = value("--target").flatMap(Double.init)
         let duration = value("--duration").flatMap { try? SessionDuration.parse($0) }

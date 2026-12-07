@@ -74,6 +74,27 @@ public struct ScheduleStore: Sendable {
             .sorted { ($0.0.start, $0.0.days.slug) < ($1.0.start, $1.0.days.slug) }
     }
 
+    /// Rewrites schedules saved by v0.4.0, which passed a `--mode` option that
+    /// `sahara start` no longer accepts, so they don't fail when they fire.
+    /// Each keeps the program path it already had. Returns how many changed.
+    @discardableResult
+    public func migrateLegacyJobs() -> Int {
+        var migrated = 0
+        for (schedule, executable) in entries() {
+            guard let executable,
+                let data = try? Data(contentsOf: fileURL(for: schedule)),
+                LaunchAgent.hasLegacyArguments(data)
+            else { continue }
+            do {
+                try add(schedule, executable: executable)
+                migrated += 1
+            } catch {
+                continue  // Leave it for the next run rather than fail the command.
+            }
+        }
+        return migrated
+    }
+
     /// Unloads and deletes `schedules`.
     public func remove(_ schedules: [WarmupSchedule]) throws(ScheduleError) {
         for schedule in schedules {

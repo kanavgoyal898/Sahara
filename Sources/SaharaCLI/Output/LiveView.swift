@@ -45,10 +45,10 @@ final class LiveView {
 
         switch report.mode {
         case .chassis:
-            let chassis = readings.batteryCelsius.map(colour) ?? "chassis n/a"
+            let chassis = readings.batteryCelsius.map(colour) ?? "case n/a"
             let cpu = readings.cpuCelsius.map { "  CPU \(Format.celsius($0))" } ?? ""
             let fans = readings.fans?.fastestRPM.map { $0 > 0 ? "  fans \(Int($0.rounded())) rpm" : "  fans off" } ?? ""
-            return "\(label)  chassis \(chassis) → \(Format.celsius(report.target))  \(effort)\(cpu)\(fans)\(tail)"
+            return "\(label)  case \(chassis) → \(Format.celsius(report.target))  \(effort)\(cpu)\(fans)\(tail)"
         case .cpu:
             let cpu = readings.cpuCelsius.map(colour) ?? "CPU n/a"
             let battery = readings.batteryCelsius.map { "  battery \(Format.celsius($0))" } ?? ""

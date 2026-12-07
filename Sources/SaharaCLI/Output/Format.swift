@@ -38,7 +38,7 @@ enum Format {
         var lines = [headline]
         var detail = "   Ran \(clock(summary.elapsed)), average effort \(Int((summary.averageDuty * 100).rounded()))%"
         if summary.mode == .chassis, let start = summary.startChassisCelsius, let end = summary.endChassisCelsius {
-            detail += "; chassis \(celsius(start)) → \(celsius(end))"
+            detail += "; case \(celsius(start)) → \(celsius(end))"
             if let peak = summary.peakCelsius { detail += ", CPU peak \(celsius(peak))" }
         } else if let start = summary.startCelsius, let end = summary.endCelsius, let peak = summary.peakCelsius {
             detail += "; CPU \(celsius(start)) → \(celsius(end)) (peak \(celsius(peak)))"
