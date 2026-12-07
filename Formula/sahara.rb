@@ -2,8 +2,8 @@
 class Sahara < Formula
   desc "Safe, closed-loop hand-warmer for your MacBook"
   homepage "https://github.com/kanavgoyal898/Sahara"
-  url "https://github.com/kanavgoyal898/Sahara/releases/download/v0.4.0/sahara-0.4.0-macos-universal.tar.gz"
-  sha256 "3a44f71f7e3efa8fdf6af81830c329f644d81fde80669c14775a6ca5ba3c15eb"
+  url "https://github.com/kanavgoyal898/Sahara/releases/download/v0.5.0/sahara-0.5.0-macos-universal.tar.gz"
+  sha256 "b5b85d30e6dcc9663040d90da99875053a69221c6f824654e4491ef6a6e8745d"
   license "MIT"
 
   depends_on :macos
