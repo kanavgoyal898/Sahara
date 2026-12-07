@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- GPU heating with Metal: short compute batches driven by the same effort level
+  and watchdog as the CPU. On by default; `--no-gpu` turns it off. `sahara status`
+  shows whether the GPU can be used.
+- `--gentle`: low priority, two cores left free and no GPU, for when the Mac is busy.
+
+### Changed
+- Warms much faster. Worker threads run at user-initiated priority instead of
+  utility (about 28% more work in a benchmark). In chassis mode the CPU aim starts
+  at 75 °C (was 65) and may reach 82 °C (was 80), and the fans may reach 90% of
+  their range (was 25%) before Sahara eases off, so the fans get louder. `--quiet`
+  eases off at 45% instead.
+- GPU die sensors now count toward the hottest-die reading, so the 95 °C emergency
+  stop covers the GPU too.
+- Heavier load per core: workers now run 16 independent vector arithmetic chains
+  instead of one dependent scalar chain, which left most of each core idle. In a
+  60-second benchmark on an M3 Pro this did about 34 times the arithmetic and
+  heated the chip about 1.5 times faster at the same effort. Effort control, the
+  watchdog and every safety check are unchanged.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

@@ -10,10 +10,12 @@ struct ChassisSessionTests {
 
     func session(
         temps: [Result<TemperatureSnapshot, SensorError>], fans: [Double] = [0], target: Double = 34,
-        duration: Double = 60, load: RecordingLoad = RecordingLoad()
+        duration: Double = 60, load: RecordingLoad = RecordingLoad(),
+        fanLoadThreshold: Double = ChassisController.defaultFanLoadThreshold
     ) -> HeatSession {
         HeatSession(
-            config: SessionConfig(mode: .chassis, targetCelsius: target, duration: duration),
+            config: SessionConfig(
+                mode: .chassis, targetCelsius: target, duration: duration, fanLoadThreshold: fanLoadThreshold),
             temperatures: ScriptedTemperatures(temps), system: FixedSystemState(), power: FixedPower(),
             fans: ScriptedFans(loads: fans), load: load, clock: FakeClock())
     }
@@ -24,16 +26,30 @@ struct ChassisSessionTests {
         #expect(aims.count > 10)
         #expect(aims == aims.sorted())
         #expect(aims.last ?? 0 > aims.first ?? 0)
-        #expect(aims.allSatisfy { (55...80).contains($0) })
+        #expect(aims.allSatisfy { (55...82).contains($0) })
     }
 
     @Test func busyFansLowerTheAimAndExplainWhy() {
         var reports: [TickReport] = []
-        _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [0.8], duration: 20).run(onTick: {
+        _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [0.95], duration: 20).run(onTick: {
             reports.append($0)
         })
         #expect(reports.last!.aimCelsius < reports.first!.aimCelsius)
         #expect(reports.allSatisfy { $0.warning?.contains("fans are up") == true })
+    }
+
+    @Test func loudFansAreToleratedUnlessQuiet() {
+        func aims(threshold: Double) -> [Double] {
+            var aims: [Double] = []
+            _ = session(
+                temps: [snapshot(cpu: 70, battery: 30)], fans: [0.6], duration: 20, fanLoadThreshold: threshold
+            ).run(onTick: { aims.append($0.aimCelsius) })
+            return aims
+        }
+        let loud = aims(threshold: ChassisController.defaultFanLoadThreshold)
+        let quiet = aims(threshold: ChassisController.quietFanLoadThreshold)
+        #expect(loud.last! > loud.first!)  // Fans at 60% don't hold it back by default.
+        #expect(quiet.last! < quiet.first!)  // With --quiet they do.
     }
 
     @Test func refusesToStartWithoutABatterySensor() {

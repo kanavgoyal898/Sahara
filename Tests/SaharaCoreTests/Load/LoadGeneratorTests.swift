@@ -27,6 +27,11 @@ struct LoadGeneratorTests {
         load.stop()
     }
 
+    @Test func workersRunAtUserInitiatedPriorityByDefault() {
+        #expect(LoadGenerator(workerCount: 1).qualityOfService == .userInitiated)
+        #expect(LoadGenerator(workerCount: 1, qualityOfService: .utility).qualityOfService == .utility)
+    }
+
     @Test func defaultWorkerCountLeavesHeadroom() {
         let cores = ProcessInfo.processInfo.activeProcessorCount
         #expect(LoadGenerator.defaultWorkerCount == max(1, cores - 2))

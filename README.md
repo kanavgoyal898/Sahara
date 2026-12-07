@@ -69,6 +69,9 @@ sahara start --preset toasty   # warm the whole case (chassis mode, the default)
 sahara start --mode cpu        # steer by CPU temperature instead
 sahara start --target 35 -d 1h # custom target and duration (10s–2h)
 sahara start --cores 4         # fewer worker threads = gentler, quieter
+sahara start --gentle          # low priority, two cores free, no GPU
+sahara start --no-gpu          # heat with the CPU only
+sahara start --quiet           # ease off before the fans get loud
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
@@ -159,15 +162,16 @@ them can stop the heating.
 | Layer | Behaviour |
 |-------|-----------|
 | **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
-| **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Chassis targets are clamped to 30–37 °C, below the 40 °C battery stop. In chassis mode the CPU aim stays within 55–80 °C. |
-| **Emergency stop** | Stops if any CPU die sensor reaches 95 °C or the battery reaches 40 °C. |
+| **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Chassis targets are clamped to 30–37 °C, below the 40 °C battery stop. In chassis mode the CPU aim stays within 55–82 °C, below the CPU ceiling. |
+| **Emergency stop** | Stops if any chip die sensor (CPU or GPU) reaches 95 °C or the battery reaches 40 °C. |
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
 | **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
 | **Time limit** | Defaults to 45 minutes (chassis) or 30 minutes (cpu); the maximum is 2 hours. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
-| **Stays usable** | Workers run at utility QoS so your apps come first. CPU mode also leaves two cores free; chassis mode uses every core by default (`--cores` lowers it). |
+| **GPU** | Heats in short ~2 ms batches so the screen keeps drawing, with the same effort level and 3 s watchdog as the CPU. A GPU error stops it for the session, and Sahara says so. `--no-gpu` turns it off. |
+| **Stays usable** | Workers run at user-initiated priority, below the interface's own threads. CPU mode leaves two cores free; chassis mode uses every core. `--gentle` drops to low priority, leaves two cores free and skips the GPU. |
 
 ## How it works
 

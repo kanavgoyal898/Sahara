@@ -1,8 +1,9 @@
 /// Aggregated temperatures relevant to heating decisions.
 public struct TemperatureSnapshot: Sendable, Equatable {
-    /// Hottest CPU die sensor, or `nil` if no die sensors are available.
+    /// Hottest chip die sensor (CPU or GPU), or `nil` if no die sensors are
+    /// available. Sahara heats both, so the safety stops watch both.
     public let cpuMax: Double?
-    /// Mean of CPU die sensors, or `nil` if no die sensors are available.
+    /// Mean of the die sensors, or `nil` if no die sensors are available.
     public let cpuAverage: Double?
     /// Hottest battery sensor, or `nil` if the machine has no battery sensor.
     public let battery: Double?
@@ -21,11 +22,12 @@ public struct TemperatureSnapshot: Sendable, Equatable {
 
     /// Builds a snapshot by classifying raw sensor names.
     ///
-    /// - CPU die: `PMU tdie*` (M2/M3/M4) and `pACC`/`eACC MTR Temp` (M1).
+    /// - Die: `PMU tdie*` (M2/M3/M4, whole-chip) and `pACC`/`eACC`/`GPU MTR Temp`
+    ///   (M1 CPU clusters and GPU).
     /// - Battery: any name containing "battery" (e.g. `gas gauge battery`).
     public init(classifying raw: [SensorReading]) {
         let valid = raw.filter { Self.plausibleRange.contains($0.celsius) }
-        let die = valid.filter { Self.isCPUDie($0.name) }.map(\.celsius)
+        let die = valid.filter { Self.isDieSensor($0.name) }.map(\.celsius)
         let battery = valid.filter { $0.name.lowercased().contains("battery") }.map(\.celsius)
         self.init(
             cpuMax: die.max(),
@@ -35,9 +37,9 @@ public struct TemperatureSnapshot: Sendable, Equatable {
         )
     }
 
-    static func isCPUDie(_ name: String) -> Bool {
+    static func isDieSensor(_ name: String) -> Bool {
         let lower = name.lowercased()
-        return lower.hasPrefix("pmu tdie")
-            || ((lower.hasPrefix("pacc") || lower.hasPrefix("eacc")) && lower.contains("mtr temp"))
+        let cluster = lower.hasPrefix("pacc") || lower.hasPrefix("eacc") || lower.hasPrefix("gpu")
+        return lower.hasPrefix("pmu tdie") || (cluster && lower.contains("mtr temp"))
     }
 }

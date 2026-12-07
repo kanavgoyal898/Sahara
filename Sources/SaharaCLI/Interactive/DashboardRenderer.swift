@@ -7,7 +7,8 @@ struct DashboardSnapshot {
     var target: Double
     var isPaused: Bool
     var isStopping: Bool
-    var workers: Int
+    /// What's heating, such as "11 cores + GPU".
+    var hardware: String
     var report: TickReport?
     /// Temperatures of what `mode` steers by, oldest first, one per tick.
     var history: [Double]
@@ -118,7 +119,7 @@ enum DashboardRenderer {
             }
             body.append(Line(twoColumns(inner, "Fans", fansText, "Power", powerText), dropOrder: 1))
             body.append(
-                Line(twoColumns(inner, "Thermal", thermalText, "Cores", "\(snapshot.workers)"), dropOrder: 2))
+                Line(twoColumns(inner, "Thermal", thermalText, "Heating", snapshot.hardware), dropOrder: 2))
             body.append(Line(twoColumns(inner, "Time left", timeLeftText, "Session", sessionText)))
             body.append(spacer)
             let note = noteText

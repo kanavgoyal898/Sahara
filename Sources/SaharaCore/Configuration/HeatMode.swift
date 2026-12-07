@@ -26,7 +26,7 @@ public enum HeatMode: String, CaseIterable, Sendable {
     ///
     /// Chassis mode uses every core: a live run with two cores free held the CPU
     /// near 70 °C at full effort, too little heat to warm the case quickly.
-    /// Workers still run at utility QoS, so apps keep priority.
+    /// The interface's own threads still outrank the workers.
     public var defaultWorkerCount: Int {
         switch self {
         case .chassis: LoadGenerator.allCoresWorkerCount
