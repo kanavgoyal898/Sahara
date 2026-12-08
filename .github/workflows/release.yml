@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # main only accepts pull requests; this deploy key is the one
+          # exemption, so the formula commit below can still land on main.
+          # Without the secret, checkout falls back to the default token.
+          ssh-key: ${{ secrets.FORMULA_DEPLOY_KEY }}
 
       - name: Resolve version
         run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
