@@ -68,7 +68,6 @@ sahara                         # setup menu, then the live dashboard
 sahara start --preset toasty   # cozy (32 °C) · warm (34 °C) · toasty (36 °C)
 sahara start --target 35 -d 1h # custom case temperature and duration (10s–2h)
 sahara start --gentle          # low priority, two cores free, no GPU
-sahara start --quiet           # ease off before the fans get loud
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
@@ -81,7 +80,8 @@ Heat comes from the chip near the hinge, and it takes time to spread through the
 aluminium. Sahara steers by the battery temperature, which sits under the palm
 rests, so it warms the whole case rather than just the hinge. It runs every core
 and the GPU, keeps raising the chip's heat while the case is below target, and
-eases off only if the fans reach full speed. From cold, the case reaches the cozy
+eases off once the fans pass 45% of their range, because faster fans blow the heat
+out of the vents instead of into the case. From cold, the case reaches the cozy
 target in about 15 minutes.
 
 | Preset | Case temperature |
@@ -193,8 +193,8 @@ flowchart LR
 ```
 
 The case controller raises the CPU aim while the battery is below target, lowers it
-(three times faster) once it's above, and backs off if the fans near full speed
-(or pass 45% of their range with `--quiet`). On Macs without a battery sensor the
+(three times faster) once it's above, and backs off once the fans pass 45% of their
+range, since faster fans carry the heat out of the vents. On Macs without a battery sensor the
 CPU aim is simply the target.
 
 The safety checks run in this order on every tick, and the first one that fails

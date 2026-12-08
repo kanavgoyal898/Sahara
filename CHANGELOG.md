@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- The case controller eases off once the fans pass 45% of their range again,
+  instead of 90%. In matched 15-minute runs from a 22.5 °C case, 45% warmed the
+  case to 31.9 °C against 29.7 °C, even though it spent some time eased off.
+
+### Removed
+- `--quiet`, which only selected the 45% threshold that is now the default.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

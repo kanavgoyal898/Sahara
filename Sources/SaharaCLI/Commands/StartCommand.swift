@@ -8,8 +8,9 @@ struct StartCommand: ParsableCommand {
         abstract: "Start warming.",
         discussion: """
             Sahara warms the whole case. It steers by the battery temperature, which
-            sits under the palm rests, using every core and the GPU, and eases off if
-            the fans reach full speed. (Macs without a battery sensor steer by the CPU.)
+            sits under the palm rests, using every core and the GPU, and eases off once
+            the fans speed up, so the heat stays in the case instead of leaving through
+            the vents. (Macs without a battery sensor steer by the CPU.)
 
             Presets, as case temperature:
               cozy    \(Self.presetText(.cozy))
@@ -51,9 +52,6 @@ struct StartCommand: ParsableCommand {
         name: .shortAndLong,
         help: "How long to run, e.g. 45s, 20m, 1h30m (max 2h). Default: 45m.")
     var duration: String?
-
-    @Flag(help: "Ease off once the fans pass 45% of their range. Quieter, but slower.")
-    var quiet = false
 
     @Flag(
         help: """
@@ -146,9 +144,7 @@ struct StartCommand: ParsableCommand {
         }
         let session = makeSession(
             mode: mode, target: targetCelsius, duration: seconds, limits: limits, workers: workers, gpu: gpu,
-            priority: gentle ? .utility : .userInitiated,
-            fanLoadThreshold: quiet
-                ? ChassisController.quietFanLoadThreshold : ChassisController.defaultFanLoadThreshold)
+            priority: gentle ? .utility : .userInitiated)
         let hardware: @Sendable () -> String = {
             guard let gpu else { return Format.cores(workers) }
             return Format.cores(workers) + (gpu.hasFailed ? " (GPU stopped)" : " + GPU")
@@ -179,14 +175,11 @@ struct StartCommand: ParsableCommand {
 
     private func makeSession(
         mode: HeatMode, target: Double, duration: Double, limits: SafetyLimits, workers: Int,
-        gpu: GPULoadGenerator?, priority: QualityOfService = .userInitiated,
-        fanLoadThreshold: Double = ChassisController.defaultFanLoadThreshold
+        gpu: GPULoadGenerator?, priority: QualityOfService = .userInitiated
     ) -> HeatSession {
         let cpu = LoadGenerator(workerCount: workers, qualityOfService: priority)
         return HeatSession(
-            config: SessionConfig(
-                mode: mode, targetCelsius: target, duration: duration, limits: limits,
-                fanLoadThreshold: fanLoadThreshold),
+            config: SessionConfig(mode: mode, targetCelsius: target, duration: duration, limits: limits),
             temperatures: HIDTemperatureSource(),
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),

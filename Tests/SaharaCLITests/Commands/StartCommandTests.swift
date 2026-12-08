@@ -6,13 +6,13 @@ import Testing
 struct StartCommandTests {
     @Test(arguments: [
         ["--mode", "cpu"], ["--mode", "gpu"], ["--mode=chassis"], ["-m", "cpu"], ["--no-gpu"], ["--no-cpu"],
-        ["--cores", "4"], ["-c", "4"],
+        ["--cores", "4"], ["-c", "4"], ["--quiet"],
     ])
     func thereIsNoChoiceOfHowToHeat(arguments: [String]) {
         #expect(throws: (any Error).self) { _ = try StartCommand.parse(arguments) }
     }
 
-    @Test(arguments: [[], ["--preset", "warm"], ["-t", "35", "-d", "1h"], ["--gentle"], ["--quiet"]])
+    @Test(arguments: [[], ["--preset", "warm"], ["-t", "35", "-d", "1h"], ["--gentle"]])
     func acceptsTheWarmthOptions(arguments: [String]) {
         #expect(throws: Never.self) { _ = try StartCommand.parse(arguments) }
     }

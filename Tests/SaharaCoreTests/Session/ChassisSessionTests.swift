@@ -10,12 +10,10 @@ struct ChassisSessionTests {
 
     func session(
         temps: [Result<TemperatureSnapshot, SensorError>], fans: [Double] = [0], target: Double = 34,
-        duration: Double = 60, load: RecordingLoad = RecordingLoad(),
-        fanLoadThreshold: Double = ChassisController.defaultFanLoadThreshold
+        duration: Double = 60, load: RecordingLoad = RecordingLoad()
     ) -> HeatSession {
         HeatSession(
-            config: SessionConfig(
-                mode: .chassis, targetCelsius: target, duration: duration, fanLoadThreshold: fanLoadThreshold),
+            config: SessionConfig(mode: .chassis, targetCelsius: target, duration: duration),
             temperatures: ScriptedTemperatures(temps), system: FixedSystemState(), power: FixedPower(),
             fans: ScriptedFans(loads: fans), load: load, clock: FakeClock())
     }
@@ -38,18 +36,18 @@ struct ChassisSessionTests {
         #expect(reports.allSatisfy { $0.warning?.contains("fans are up") == true })
     }
 
-    @Test func loudFansAreToleratedUnlessQuiet() {
-        func aims(threshold: Double) -> [Double] {
+    @Test func easesOffOnceFansPassFortyFivePercent() {
+        func aims(fanLoad: Double) -> [Double] {
             var aims: [Double] = []
-            _ = session(
-                temps: [snapshot(cpu: 70, battery: 30)], fans: [0.6], duration: 20, fanLoadThreshold: threshold
-            ).run(onTick: { aims.append($0.aimCelsius) })
+            _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [fanLoad], duration: 20).run(onTick: {
+                aims.append($0.aimCelsius)
+            })
             return aims
         }
-        let loud = aims(threshold: ChassisController.defaultFanLoadThreshold)
-        let quiet = aims(threshold: ChassisController.quietFanLoadThreshold)
-        #expect(loud.last! > loud.first!)  // Fans at 60% don't hold it back by default.
-        #expect(quiet.last! < quiet.first!)  // With --quiet they do.
+        let calm = aims(fanLoad: 0.4)
+        let busy = aims(fanLoad: 0.6)
+        #expect(calm.last! > calm.first!)  // Below 45% the aim keeps rising.
+        #expect(busy.last! < busy.first!)  // Above it, the aim backs off.
     }
 
     @Test func refusesToStartWithoutABatterySensor() {
