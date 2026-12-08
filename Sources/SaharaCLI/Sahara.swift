@@ -11,7 +11,7 @@ struct Sahara: ParsableCommand {
             stops immediately if macOS reports thermal pressure, the chip or battery gets
             too hot, Low Power Mode is on, or you're on battery without --allow-battery.
             """,
-        version: "0.5.0",
+        version: "0.5.1",
         subcommands: [StartCommand.self, StatusCommand.self, ScheduleCommand.self],
         defaultSubcommand: StartCommand.self
     )

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
 ### Changed
 - The case controller eases off once the fans pass 45% of their range again,
   instead of 90%. In matched 15-minute runs from a 22.5 °C case, 45% warmed the
@@ -119,7 +121,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.2.0...v0.3.0
