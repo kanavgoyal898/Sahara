@@ -9,8 +9,13 @@ struct GPULoadGeneratorTests {
     @Test func runsBatchesAndStopsCleanly() throws {
         let load = try #require(GPULoadGenerator(period: 0.02))
         load.start()
-        load.setDuty(0.5)
-        Thread.sleep(forTimeInterval: 0.3)
+        // The first batch includes one-time setup, which a virtual GPU (as on
+        // CI) can take well over a second to finish.
+        let deadline = Date().addingTimeInterval(10)
+        while load.completedBatches == 0 && Date() < deadline {
+            load.setDuty(0.5)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
         #expect(load.isRunning)
         #expect(load.completedBatches > 0)
 
