@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- The GPU heats with half-precision matrix multiplication (Metal Performance
+  Shaders) instead of a multiply-add shader, with two batches queued so it never
+  waits. On an M3 Pro this drew 22.7 W against 13.3 W. Matrix size adapts so a
+  batch stays under about 8 ms.
+
 ## [0.5.2] - 2026-12-09
 
 ### Fixed
