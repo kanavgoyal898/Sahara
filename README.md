@@ -1,29 +1,10 @@
 # Sahara
 
-<img src="docs/assets/banner.jpg" alt="Pixel-art campfire glowing in the dark" width="100%">
-
-[![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
-
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
 puts a closed-loop load on your CPU and GPU to warm the whole case up — and watches the
 temperatures the whole time so it never overheats your Mac.
 
-```
-╭─ Sahara ──────────────────────────────────────────────────── warm · running ─╮
-│                                                                              │
-│ CPU        71.4 °C                    Target   72.0 °C                       │
-│ History    ▁▁▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ │
-│            last 65 s                                       60.2 °C – 71.4 °C │
-│                                                                              │
-│ Effort     ███████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░  58% │
-│                                                                              │
-│ Battery    33.1 °C                    Power    AC 100%                       │
-│ Thermal    nominal                    Cores    9                             │
-│ Time left  24:10                      Session  30:00                         │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  ↑↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
-```
+<img src="docs/assets/image.png" alt="Pixel-art campfire glowing in the dark" width="100%">
 
 ## Install
 
@@ -73,6 +54,24 @@ sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
+
+```
+╭─ Sahara ──────────────────────────────────────────────────── warm · running ─╮
+│                                                                              │
+│ CPU        71.4 °C                    Target   72.0 °C                       │
+│ History    ▁▁▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ │
+│            last 65 s                                       60.2 °C – 71.4 °C │
+│                                                                              │
+│ Effort     ███████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░  58% │
+│                                                                              │
+│ Battery    33.1 °C                    Power    AC 100%                       │
+│ Thermal    nominal                    Cores    9                             │
+│ Time left  24:10                      Session  30:00                         │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
+```
+
 
 ### How it warms
 
