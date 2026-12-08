@@ -1,29 +1,10 @@
 # Sahara
 
-<img src="docs/assets/banner.jpg" alt="Pixel-art campfire glowing in the dark" width="100%">
-
-[![CI](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml/badge.svg)](https://github.com/kanavgoyal898/Sahara/actions/workflows/ci.yml)
-
 **A hand-warmer for your MacBook.** On cold winter days, aluminium gets icy. Sahara
 puts a closed-loop load on your CPU and GPU to warm the whole case up — and watches the
 temperatures the whole time so it never overheats your Mac.
 
-```
-╭─ Sahara ──────────────────────────────────────────────────── warm · running ─╮
-│                                                                              │
-│ CPU        71.4 °C                    Target   72.0 °C                       │
-│ History    ▁▁▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ │
-│            last 65 s                                       60.2 °C – 71.4 °C │
-│                                                                              │
-│ Effort     ███████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░  58% │
-│                                                                              │
-│ Battery    33.1 °C                    Power    AC 100%                       │
-│ Thermal    nominal                    Cores    9                             │
-│ Time left  24:10                      Session  30:00                         │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-  ↑↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
-```
+<img src="docs/assets/image.png" alt="Pixel-art campfire glowing in the dark" width="100%">
 
 ## Install
 
@@ -73,6 +54,24 @@ sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
+
+```
+╭─ Sahara ──────────────────────────────────────────────────── warm · running ─╮
+│                                                                              │
+│ CPU        71.4 °C                    Target   72.0 °C                       │
+│ History    ▁▁▂▂▂▃▃▃▃▄▄▄▄▅▅▅▅▅▆▆▆▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ │
+│            last 65 s                                       60.2 °C – 71.4 °C │
+│                                                                              │
+│ Effort     ███████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░  58% │
+│                                                                              │
+│ Battery    33.1 °C                    Power    AC 100%                       │
+│ Thermal    nominal                    Cores    9                             │
+│ Time left  24:10                      Session  30:00                         │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↑↓ target   1 cozy   2 warm   3 toasty   p pause   q quit
+```
+
 
 ### How it warms
 
@@ -270,10 +269,13 @@ make universal               # universal binary in dist/sahara
 
 1. Move the **Unreleased** notes in `CHANGELOG.md` under a new version heading, and
    bump `version` in `Sources/SaharaCLI/Sahara.swift` to match.
-2. Merge to `main`, then tag and push: `git tag -a v0.5.1 -m "Sahara 0.5.1" && git push origin v0.5.1`.
+2. Open a pull request with those changes (`main` only accepts pull requests that
+   pass CI), squash-merge it, then tag the merge commit and push the tag:
+   `git tag -a v0.5.1 -m "Sahara 0.5.1" && git push origin v0.5.1`.
 3. The [release workflow](.github/workflows/release.yml) tests, builds and signs a
    universal binary, publishes the GitHub release with its checksum, and commits the
-   updated Homebrew formula to `main`.
+   updated Homebrew formula to `main` using the `FORMULA_DEPLOY_KEY` deploy key, the
+   one exemption from the pull-request rule.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions. CI lints, builds with
 warnings as errors, and runs the tests on every push and pull request.
