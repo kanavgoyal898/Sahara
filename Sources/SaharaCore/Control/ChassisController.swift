@@ -11,12 +11,10 @@
 /// - Without a chassis reading the aim holds steady; the safety policy still
 ///   applies to every tick.
 public struct ChassisController: Sendable {
-    /// Fans may reach 90% of their range before the aim backs off: warmest
-    /// fastest, at the cost of fan noise. A live run at 45% spent much of its
-    /// time eased off with the fans around 4900 rpm.
-    public static let defaultFanLoadThreshold = 0.9
-    /// Backs off once the fans pass 45% of their range, for quieter sessions.
-    public static let quietFanLoadThreshold = 0.45
+    /// The aim backs off once the fans pass 45% of their range. In matched
+    /// 15-minute runs from a 22.5 °C case on an M3 Pro, this warmed the case to
+    /// 31.9 °C against 29.7 °C when the fans were allowed to reach 90%.
+    public static let defaultFanLoadThreshold = 0.45
 
     /// CPU aim change per second, per °C of chassis error (while below target).
     public var riseRate: Double

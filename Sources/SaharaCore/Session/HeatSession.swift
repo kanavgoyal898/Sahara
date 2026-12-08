@@ -85,7 +85,7 @@ public final class HeatSession {
         precondition(control.mode == config.mode, "SessionControl mode must match the session's mode")
         let start = clock.now()
         var controller = HeatController()
-        var chassisController = ChassisController(fanLoadThreshold: config.fanLoadThreshold)
+        var chassisController = ChassisController()
         var startChassis: Double?
         var lastChassis: Double?
         var startCelsius: Double?
