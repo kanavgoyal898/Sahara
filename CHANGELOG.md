@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-10
+
 ### Added
 - `sahara update` installs the latest release: with `brew upgrade sahara` for a
   Homebrew install, or by replacing a standalone binary in place once the
@@ -13,16 +15,13 @@ All notable changes to this project are documented here. The format is based on
   `--check` only reports whether one is out.
 
 ### Changed
-- The GPU heats with half-precision matrix multiplication (Metal Performance
-  Shaders) instead of a multiply-add shader, with two batches queued so it never
-  waits. On an M3 Pro this drew 22.7 W against 13.3 W. Matrix size adapts so a
-  batch stays under about 8 ms.
+- The GPU heats with matrix multiplication (Metal Performance Shaders) of
+  single-precision random matrices instead of a multiply-add shader, with two
+  batches queued so it never waits. On an M3 Pro the GPU drew about 25 W against
+  13.3 W. Matrix size adapts so a batch stays under about 8 ms.
 - The GPU fills the first 40% of the effort range and the CPU the rest, instead
   of both following one effort level. Duty-cycled, the GPU clocks down to about
   2 W, so it now runs flat out while the CPU takes the ups and downs.
-- The GPU multiplies single-precision matrices of random values instead of a
-  repeating half-precision pattern: about 4% more GPU power (25.3 W against
-  24.4 W in alternating runs on an M3 Pro).
 
 ## [0.5.2] - 2026-12-09
 
@@ -148,7 +147,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...v0.5.0
