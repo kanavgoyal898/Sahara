@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- `sahara update` installs the latest release: with `brew upgrade sahara` for a
+  Homebrew install, or by replacing a standalone binary in place once the
+  download matches its published checksum and reports the new version.
+  `--check` only reports whether one is out.
+
 ### Changed
 - The GPU heats with half-precision matrix multiplication (Metal Performance
   Shaders) instead of a multiply-add shader, with two batches queued so it never

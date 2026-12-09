@@ -12,7 +12,7 @@ struct Sahara: ParsableCommand {
             too hot, Low Power Mode is on, or you're on battery without --allow-battery.
             """,
         version: "0.5.2",
-        subcommands: [StartCommand.self, StatusCommand.self, ScheduleCommand.self],
+        subcommands: [StartCommand.self, StatusCommand.self, ScheduleCommand.self, UpdateCommand.self],
         defaultSubcommand: StartCommand.self
     )
 }
