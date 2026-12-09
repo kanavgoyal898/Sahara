@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format is based on
 - The GPU fills the first 40% of the effort range and the CPU the rest, instead
   of both following one effort level. Duty-cycled, the GPU clocks down to about
   2 W, so it now runs flat out while the CPU takes the ups and downs.
+- The GPU multiplies single-precision matrices of random values instead of a
+  repeating half-precision pattern: about 4% more GPU power (25.3 W against
+  24.4 W in alternating runs on an M3 Pro).
 
 ## [0.5.2] - 2026-12-09
 

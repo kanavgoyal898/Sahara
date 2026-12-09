@@ -6,10 +6,12 @@ import os
 /// Generates GPU heat with duty-cycled matrix multiplication.
 ///
 /// Mirrors `LoadGenerator`: during `duty × period` it keeps the GPU busy, then
-/// idles for the rest of the period. The work is half-precision matrix
-/// multiplication through Metal Performance Shaders, which runs on the GPU's
-/// matrix hardware: on an M3 Pro it drew 22.7 W against 13.3 W for a plain
-/// multiply-add shader. Two batches stay in flight so the GPU never waits on
+/// idles for the rest of the period. The work is single-precision matrix
+/// multiplication through Metal Performance Shaders on random inputs. On an
+/// M3 Pro, half precision drew 22.7 W against 13.3 W for a plain multiply-add
+/// shader; single precision on random inputs drew about 4% more again (25.3 W
+/// against 24.4 W in alternating runs), since every operand bit keeps
+/// switching. Two batches stay in flight so the GPU never waits on
 /// the CPU, and the matrix size adapts so a batch stays short enough for the
 /// window server to slip its frames in and for a pause or stop to take effect
 /// quickly. A worker thread stands down on its own if the controller's
@@ -50,12 +52,12 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
     ) {
         guard let device, MPSSupportsMTLDevice(device), let queue = device.makeCommandQueue() else { return nil }
         let largest = Self.matrixSizes.last ?? 2048
-        // Inputs hold small, varied values so the multipliers do real work.
-        let pattern = (0..<largest * largest).map { Float16(Float($0 % 97) * 0.001) }
+        let count = largest * largest
         var buffers: [any MTLBuffer] = []
-        for _ in 0..<3 {
+        for seed: UInt64 in [1, 2] {
+            let values = Self.randomOperands(count: count, seed: seed)
             guard
-                let buffer = pattern.withUnsafeBytes({ bytes in
+                let buffer = values.withUnsafeBytes({ bytes in
                     bytes.baseAddress.flatMap {
                         device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
                     }
@@ -63,6 +65,12 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
             else { return nil }
             buffers.append(buffer)
         }
+        // The result is never read.
+        guard
+            let result = device.makeBuffer(
+                length: count * MemoryLayout<Float>.stride, options: .storageModePrivate)
+        else { return nil }
+        buffers.append(result)
         self.period = period
         self.heartbeatTimeout = heartbeatTimeout
         self.deviceName = device.name
@@ -180,7 +188,7 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         guard let commandBuffer = queue.makeCommandBuffer() else { return false }
         let size = Self.matrixSizes[sizeIndex]
         let descriptor = MPSMatrixDescriptor(
-            rows: size, columns: size, rowBytes: size * MemoryLayout<Float16>.stride, dataType: .float16)
+            rows: size, columns: size, rowBytes: size * MemoryLayout<Float>.stride, dataType: .float32)
         let matrices = buffers.map { MPSMatrix(buffer: $0, descriptor: descriptor) }
         multiplications[sizeIndex].encode(
             commandBuffer: commandBuffer, leftMatrix: matrices[0], rightMatrix: matrices[1],
@@ -205,6 +213,25 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         }
         commandBuffer.commit()
         return true
+    }
+
+    /// `count` random operands in `-0.1...0.1`, with random signs and mantissas
+    /// so the multipliers' bits keep switching. Random signs make products
+    /// mostly cancel, so results stay small however large the matrix. Uses a
+    /// SplitMix64 generator: fast (8 million values in well under a second)
+    /// and deterministic for a given seed.
+    static func randomOperands(count: Int, seed: UInt64) -> [Float] {
+        var state = seed
+        return (0..<count).map { _ in
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            z ^= z >> 31
+            // Top 24 bits give a uniform value in 0..<1.
+            let unit = Float(z >> 40) / Float(1 << 24)
+            return (unit * 2 - 1) * 0.1
+        }
     }
 
     /// Picks the matrix size for the next batch: one step smaller if the last
