@@ -167,7 +167,7 @@ them can stop the heating.
 | **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
-| **GPU** | Heats with matrix multiplication, the GPU's most power-hungry work, in batches of at most ~8 ms so the screen keeps drawing, with the same effort level and 3 s watchdog as the CPU. A GPU error stops it for the session, and Sahara says so. `--gentle` leaves it out. |
+| **GPU** | Heats with matrix multiplication, the GPU's most power-hungry work, in batches of at most ~8 ms so the screen keeps drawing, with the same 3 s watchdog as the CPU. The GPU takes the first 40% of the effort range and the CPU the rest, so the GPU keeps running flat out while the CPU eases off. A GPU error stops it for the session, and Sahara says so. `--gentle` leaves it out. |
 | **Stays usable** | Workers run at user-initiated priority, below the interface's own threads. Every core is used by default. `--gentle` drops to low priority, leaves two cores free and skips the GPU. |
 
 ## How it works

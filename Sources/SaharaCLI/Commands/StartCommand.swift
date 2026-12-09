@@ -184,7 +184,7 @@ struct StartCommand: ParsableCommand {
             system: ProcessInfoSystemState(),
             power: IOKitPowerProvider(),
             fans: SMCFanSource(),
-            load: gpu.map { CompositeLoad([cpu, $0]) } ?? cpu
+            load: gpu.map { SplitLoad(cpu: cpu, gpu: $0) } ?? cpu
         )
     }
 
