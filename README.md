@@ -80,8 +80,9 @@ aluminium. Sahara steers by the battery temperature, which sits under the palm
 rests, so it warms the whole case rather than just the hinge. It runs every core
 and the GPU, keeps raising the chip's heat while the case is below target, and
 eases off once the fans pass 45% of their range, because faster fans blow the heat
-out of the vents instead of into the case. From cold, the case reaches the cozy
-target in about 15 minutes.
+out of the vents instead of into the case. From a 23 °C case on an M3 Pro, it gains
+about 6–7 °C in the first 15 minutes, so the cozy target takes about 20–25 minutes;
+the case warms more slowly as it gets closer.
 
 | Preset | Case temperature |
 |--------|------------------|
@@ -159,6 +160,7 @@ them can stop the heating.
 | Layer | Behaviour |
 |-------|-----------|
 | **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
+| **Fan cap** | When warming the case, a slow governor caps effort to hold the fans near 45% of their range, so heat stays in the case instead of going out the vents. It eases effort down gradually, never below 25%, rather than cutting it outright. |
 | **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Case targets are clamped to 30–37 °C, below the 40 °C battery stop, and the CPU aim that warms the case stays within 55–82 °C, below the CPU ceiling. |
 | **Emergency stop** | Stops if any chip die sensor (CPU or GPU) reaches 95 °C or the battery reaches 40 °C. |
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
