@@ -192,8 +192,10 @@ flowchart LR
 ```
 
 The case controller raises the CPU aim while the battery is below target, lowers it
-(three times faster) once it's above, and backs off once the fans pass 45% of their
-range, since faster fans carry the heat out of the vents. On Macs without a battery sensor the
+(three times faster) once it's above, and stops raising it once the fans pass 45% of
+their range, since faster fans carry the heat out of the vents. A separate, slow fan
+governor caps effort to hold the fans near 45%: fans take a couple of minutes to respond,
+so it eases off gradually instead of cutting effort outright. On Macs without a battery sensor the
 CPU aim is simply the target.
 
 The safety checks run in this order on every tick, and the first one that fails

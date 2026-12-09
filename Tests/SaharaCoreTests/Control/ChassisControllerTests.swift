@@ -18,14 +18,18 @@ struct ChassisControllerTests {
         #expect(abs(down - up * 3) < 1e-9)
     }
 
-    @Test func backsOffWhenFansSpeedUpEvenIfTheChassisIsCool() {
+    @Test func stopsRisingButDoesNotFallWhenFansSpeedUp() {
         var controller = ChassisController(initialAim: 70)
-        let aim = controller.update(target: 36, chassis: 30, fanLoad: 0.95, dt: 4)
-        #expect(aim == 68)
+        #expect(controller.update(target: 36, chassis: 30, fanLoad: 0.95, dt: 4) == 70)
         #expect(controller.fansAreLimiting(0.95))
         #expect(controller.fansAreLimiting(0.5))
         #expect(!controller.fansAreLimiting(0.2))
         #expect(!controller.fansAreLimiting(nil))
+    }
+
+    @Test func stillFallsWhenTheChassisIsOverTargetWithBusyFans() {
+        var controller = ChassisController(initialAim: 70)
+        #expect(controller.update(target: 30, chassis: 32, fanLoad: 0.95, dt: 1) < 70)
     }
 
     @Test func holdsTheAimWithoutAChassisReading() {

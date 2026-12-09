@@ -4,17 +4,17 @@
 ///
 /// - While the chassis is below target, the CPU aim rises; once it's above,
 ///   the aim falls (faster than it rose, since overshoot is the thing to avoid).
-/// - When the fans spin well above their minimum, heat is being blown out of
-///   the vents rather than into the case, so the aim backs off instead of rising.
+/// - When the fans pass `fanLoadThreshold`, heat is being blown out of the
+///   vents rather than into the case, so the aim stops rising. Easing off for
+///   the fans is `FanGovernor`'s job, through an effort cap: moving the aim
+///   for them made effort swing between 0% and 100%.
 /// - The aim always stays within `aimRange`, by default 55 °C to 3 °C below the
 ///   CPU target ceiling, leaving room for overshoot before the emergency stop.
 /// - Without a chassis reading the aim holds steady; the safety policy still
 ///   applies to every tick.
 public struct ChassisController: Sendable {
-    /// The aim backs off once the fans pass 45% of their range. In matched
-    /// 15-minute runs from a 22.5 °C case on an M3 Pro, this warmed the case to
-    /// 31.9 °C against 29.7 °C when the fans were allowed to reach 90%.
-    public static let defaultFanLoadThreshold = 0.45
+    /// The aim stops rising once the fans pass this share of their range.
+    public static let defaultFanLoadThreshold = FanGovernor.defaultTargetLoad
 
     /// CPU aim change per second, per °C of chassis error (while below target).
     public var riseRate: Double
@@ -22,8 +22,6 @@ public struct ChassisController: Sendable {
     public var fallMultiplier: Double
     /// Fan load above which heat is mostly leaving through the vents.
     public var fanLoadThreshold: Double
-    /// CPU aim reduction per second while the fans are above the threshold.
-    public var fanBackoffRate: Double
     public var aimRange: ClosedRange<Double>
 
     public private(set) var aimCelsius: Double
@@ -33,13 +31,11 @@ public struct ChassisController: Sendable {
         riseRate: Double = 0.15,
         fallMultiplier: Double = 3,
         fanLoadThreshold: Double = ChassisController.defaultFanLoadThreshold,
-        fanBackoffRate: Double = 0.5,
         aimRange: ClosedRange<Double> = 55...(SafetyLimits.targetCeiling - 3)
     ) {
         self.riseRate = riseRate
         self.fallMultiplier = fallMultiplier
         self.fanLoadThreshold = fanLoadThreshold
-        self.fanBackoffRate = fanBackoffRate
         self.aimRange = aimRange
         self.aimCelsius = min(max(initialAim, aimRange.lowerBound), aimRange.upperBound)
     }
@@ -52,16 +48,12 @@ public struct ChassisController: Sendable {
     /// Updates and returns the CPU aim.
     public mutating func update(target: Double, chassis: Double?, fanLoad: Double?, dt: Double) -> Double {
         let dt = max(dt, 0)
-        if let chassis {
-            let error = target - chassis
-            if fansAreLimiting(fanLoad) {
-                aimCelsius -= fanBackoffRate * dt
-                if error < 0 { aimCelsius += riseRate * fallMultiplier * error * dt }
-            } else {
-                aimCelsius += riseRate * (error < 0 ? fallMultiplier : 1) * error * dt
-            }
-        } else if fansAreLimiting(fanLoad) {
-            aimCelsius -= fanBackoffRate * dt
+        guard let chassis else { return aimCelsius }
+        let error = target - chassis
+        if error < 0 {
+            aimCelsius += riseRate * fallMultiplier * error * dt
+        } else if !fansAreLimiting(fanLoad) {
+            aimCelsius += riseRate * error * dt
         }
         aimCelsius = min(max(aimCelsius, aimRange.lowerBound), aimRange.upperBound)
         return aimCelsius

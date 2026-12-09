@@ -14,6 +14,8 @@ public struct TickReport: Sendable {
     public let aimCelsius: Double
     public let readings: Readings
     public let duty: Double
+    /// Highest effort allowed this tick: the safety policy's limit, lowered
+    /// further by the fan governor in chassis mode.
     public let maxDuty: Double
     public let isPaused: Bool
     public let warning: String?
