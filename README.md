@@ -40,6 +40,11 @@ cd Sahara
 make install                 # installs to /usr/local/bin; use PREFIX=~/.local for a user install
 ```
 
+To update, run `sahara update`. It upgrades a Homebrew install with `brew upgrade sahara`,
+and replaces a copy from the install script or `make install` in place, after checking the
+download against its published SHA-256 checksum. `sahara update --check` only reports
+whether a newer release is out. A source checkout updates with `git pull && make install`.
+
 To uninstall, run `brew uninstall sahara`, `make uninstall`, or delete the `sahara` binary.
 
 ## Usage
@@ -52,6 +57,7 @@ sahara start --gentle          # low priority, two cores free, no GPU
 sahara status                  # temperatures, thermal pressure, power, readiness
 sahara status --sensors        # every raw temperature sensor
 sahara schedule add --ready-by 9:00 --days weekdays   # warm before you sit down
+sahara update                  # install the latest release
 sahara start --no-interactive  # plain progress lines (automatic when piped)
 ```
 
@@ -147,7 +153,7 @@ made from a development build stops working when that build is cleaned, and
 | Exit code | Meaning                                    |
 |-----------|--------------------------------------------|
 | `0`       | Finished, or you stopped it                |
-| `1`       | A schedule couldn't be saved or found      |
+| `1`       | A schedule couldn't be saved or found, or an update failed |
 | `2`       | Refused to start (a safety check failed, or another session is running) |
 | `3`       | Stopped mid-session by a safety check      |
 | `64`      | Invalid arguments                          |
