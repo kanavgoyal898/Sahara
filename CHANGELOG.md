@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- Effort no longer swings between 0% and 100% every couple of minutes once the
+  fans pass 45%. A slow fan governor now caps effort to hold the fans near 45%,
+  and the case controller only stops raising its CPU aim instead of lowering it.
+  Fans take about two minutes to respond, and moving the aim for them made the
+  controller overshoot in both directions.
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed

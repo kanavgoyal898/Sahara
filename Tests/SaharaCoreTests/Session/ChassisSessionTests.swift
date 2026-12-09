@@ -27,27 +27,46 @@ struct ChassisSessionTests {
         #expect(aims.allSatisfy { (55...82).contains($0) })
     }
 
-    @Test func busyFansLowerTheAimAndExplainWhy() {
+    @Test func busyFansCapEffortAndExplainWhy() {
         var reports: [TickReport] = []
         _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [0.95], duration: 20).run(onTick: {
             reports.append($0)
         })
-        #expect(reports.last!.aimCelsius < reports.first!.aimCelsius)
+        #expect(reports.allSatisfy { $0.maxDuty < 1 && $0.duty <= $0.maxDuty })
+        #expect(reports.last!.maxDuty < reports.first!.maxDuty)
+        #expect(reports.allSatisfy { $0.aimCelsius == reports.first!.aimCelsius })
         #expect(reports.allSatisfy { $0.warning?.contains("fans are up") == true })
     }
 
     @Test func easesOffOnceFansPassFortyFivePercent() {
-        func aims(fanLoad: Double) -> [Double] {
-            var aims: [Double] = []
+        func run(fanLoad: Double) -> [TickReport] {
+            var reports: [TickReport] = []
             _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [fanLoad], duration: 20).run(onTick: {
-                aims.append($0.aimCelsius)
+                reports.append($0)
             })
-            return aims
+            return reports
         }
-        let calm = aims(fanLoad: 0.4)
-        let busy = aims(fanLoad: 0.6)
-        #expect(calm.last! > calm.first!)  // Below 45% the aim keeps rising.
-        #expect(busy.last! < busy.first!)  // Above it, the aim backs off.
+        let calm = run(fanLoad: 0.4)
+        let busy = run(fanLoad: 0.6)
+        // Below 45% the aim keeps rising and effort isn't capped.
+        #expect(calm.last!.aimCelsius > calm.first!.aimCelsius)
+        #expect(calm.allSatisfy { $0.maxDuty == 1 })
+        // Above it, the aim holds and effort is capped.
+        #expect(busy.last!.aimCelsius == busy.first!.aimCelsius)
+        #expect(busy.allSatisfy { $0.maxDuty < 1 })
+    }
+
+    @Test func pauseFreezesTheFanCap() {
+        let control = SessionControl(targetCelsius: 34, mode: .chassis)
+        var caps: [Double] = []
+        _ = session(temps: [snapshot(cpu: 70, battery: 30)], fans: [0.95], duration: 20).run(
+            control: control,
+            onTick: {
+                caps.append($0.maxDuty)
+                if caps.count == 5 { _ = control.togglePause() }
+            })
+        #expect(caps.count > 10)
+        #expect(Set(caps.dropFirst(5)).count == 1)
     }
 
     @Test func refusesToStartWithoutABatterySensor() {

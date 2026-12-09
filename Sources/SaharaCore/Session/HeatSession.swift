@@ -7,7 +7,8 @@
 /// than its configured duration; paused time doesn't count toward average effort.
 ///
 /// In chassis mode a slow `ChassisController` sets the CPU aim from battery
-/// temperature and fan load; in cpu mode the aim is the target itself. Either
+/// temperature, and a `FanGovernor` caps effort to hold the fans near 45% of
+/// their range; in cpu mode the aim is the target itself. Either
 /// way, `HeatController` turns the aim into load and the safety policy has the
 /// final say on every tick.
 public final class HeatSession {
@@ -86,6 +87,7 @@ public final class HeatSession {
         let start = clock.now()
         var controller = HeatController()
         var chassisController = ChassisController()
+        var fanGovernor = FanGovernor()
         var startChassis: Double?
         var lastChassis: Double?
         var startCelsius: Double?
@@ -139,17 +141,20 @@ public final class HeatSession {
                 var notes = [warning].compactMap { $0 }
 
                 let aim: Double
+                var effortCap = maxDuty
                 switch config.mode {
                 case .cpu:
                     aim = target
                 case .chassis:
                     let fanLoad = readings.fans?.load
-                    aim =
-                        isPaused
-                        ? chassisController.aimCelsius
-                        : chassisController.update(
+                    if !isPaused {
+                        _ = chassisController.update(
                             target: target, chassis: readings.batteryCelsius, fanLoad: fanLoad, dt: dt)
-                    if !isPaused && chassisController.fansAreLimiting(fanLoad) {
+                        _ = fanGovernor.update(fanLoad: fanLoad, dt: dt)
+                    }
+                    aim = chassisController.aimCelsius
+                    effortCap = min(maxDuty, fanGovernor.cap)
+                    if !isPaused && fanGovernor.isLimiting {
                         notes.append("fans are up, easing off so heat stays in the case")
                     }
                 }
@@ -160,7 +165,7 @@ public final class HeatSession {
                     controller.reset()
                     duty = 0
                 } else {
-                    duty = controller.update(target: aim, current: readings.cpuCelsius, dt: dt, maxDuty: maxDuty)
+                    duty = controller.update(target: aim, current: readings.cpuCelsius, dt: dt, maxDuty: effortCap)
                 }
                 load.setDuty(duty)  // Also refreshes the load watchdog while paused.
                 if !isPaused {
@@ -179,7 +184,7 @@ public final class HeatSession {
                         aimCelsius: aim,
                         readings: readings,
                         duty: duty,
-                        maxDuty: maxDuty,
+                        maxDuty: effortCap,
                         isPaused: isPaused,
                         warning: notes.isEmpty ? nil : notes.joined(separator: "; ")
                     ))
