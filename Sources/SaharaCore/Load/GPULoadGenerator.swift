@@ -1,25 +1,30 @@
 import Foundation
 import Metal
+import MetalPerformanceShaders
 import os
 
-/// Generates GPU heat with duty-cycled Metal compute work.
+/// Generates GPU heat with duty-cycled matrix multiplication.
 ///
-/// Mirrors `LoadGenerator`: during `duty × period` it keeps the GPU busy with
-/// short (~2 ms) compute batches, then idles for the rest of the period. Short
-/// batches let the window server slip its own frames in between. A worker
-/// thread stands down on its own if the controller's heartbeat goes stale, and
-/// a GPU error stops it for good (see `hasFailed`). GPU die sensors count
-/// toward the hottest-die reading, so the same emergency stops cover it.
+/// Mirrors `LoadGenerator`: during `duty × period` it keeps the GPU busy, then
+/// idles for the rest of the period. The work is half-precision matrix
+/// multiplication through Metal Performance Shaders, which runs on the GPU's
+/// matrix hardware: on an M3 Pro it drew 22.7 W against 13.3 W for a plain
+/// multiply-add shader. Two batches stay in flight so the GPU never waits on
+/// the CPU, and the matrix size adapts so a batch stays short enough for the
+/// window server to slip its frames in and for a pause or stop to take effect
+/// quickly. A worker thread stands down on its own if the controller's
+/// heartbeat goes stale, and a GPU error stops it for good (see `hasFailed`).
+/// GPU die sensors count toward the hottest-die reading, so the same emergency
+/// stops cover it.
 public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
     public let period: TimeInterval
     public let heartbeatTimeout: TimeInterval
-    /// Target GPU time per batch.
-    public static let batchSeconds = 0.002
-    /// Threads per batch: enough to occupy every GPU core.
-    static let gridSize = 1 << 16
-    /// Most loop rounds per thread in one batch, so a batch can never run long
-    /// enough to delay a pause or stop.
-    static let maximumRounds: UInt32 = 1 << 16
+    /// Matrix sizes to choose from, smallest first. Each step is 8x the work.
+    static let matrixSizes = [512, 1024, 2048]
+    /// Longest a batch should take on the GPU.
+    public static let maximumBatchSeconds = 0.008
+    /// Batches queued on the GPU at once.
+    static let batchesInFlight = 2
 
     public let deviceName: String
 
@@ -29,56 +34,48 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         var lastHeartbeat: UInt64 = 0
         var completedBatches = 0
         var failed = false
+        var lastBatchSeconds: Double?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let group = DispatchGroup()
     private let queue: any MTLCommandQueue
-    private let pipeline: any MTLComputePipelineState
-    private let output: any MTLBuffer
+    private let multiplications: [MPSMatrixMultiplication]
+    private let buffers: [any MTLBuffer]
 
-    static let shaderSource = """
-        #include <metal_stdlib>
-        using namespace metal;
-
-        // Four independent chains of x = x * 0.9999 + 0.0001, which converges to 1.
-        kernel void heat(device float4 *out [[buffer(0)]],
-                         constant uint &rounds [[buffer(1)]],
-                         uint id [[thread_position_in_grid]]) {
-            float4 a = float4(0.50f, 0.51f, 0.52f, 0.53f) + float(id & 255) * 1e-4f;
-            float4 b = a + 0.1f, c = a + 0.2f, d = a + 0.3f;
-            const float4 m = float4(0.9999f), k = float4(0.0001f);
-            for (uint i = 0; i < rounds; i++) {
-                a = fma(a, m, k); b = fma(b, m, k); c = fma(c, m, k); d = fma(d, m, k);
-            }
-            out[id] = a + b + c + d;
-        }
-        """
-
-    /// Returns `nil` if this Mac has no usable Metal GPU.
+    /// Returns `nil` if this Mac has no GPU that Metal Performance Shaders supports.
     public init?(
         period: TimeInterval = 0.1, heartbeatTimeout: TimeInterval = 3,
         device: (any MTLDevice)? = MTLCreateSystemDefaultDevice()
     ) {
-        guard let device, let queue = device.makeCommandQueue(),
-            let library = try? device.makeLibrary(source: Self.shaderSource, options: nil),
-            let function = library.makeFunction(name: "heat"),
-            let pipeline = try? device.makeComputePipelineState(function: function),
-            let output = device.makeBuffer(
-                length: Self.gridSize * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)
-        else { return nil }
+        guard let device, MPSSupportsMTLDevice(device), let queue = device.makeCommandQueue() else { return nil }
+        let largest = Self.matrixSizes.last ?? 2048
+        // Inputs hold small, varied values so the multipliers do real work.
+        let pattern = (0..<largest * largest).map { Float16(Float($0 % 97) * 0.001) }
+        var buffers: [any MTLBuffer] = []
+        for _ in 0..<3 {
+            guard
+                let buffer = pattern.withUnsafeBytes({ bytes in
+                    bytes.baseAddress.flatMap {
+                        device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
+                    }
+                })
+            else { return nil }
+            buffers.append(buffer)
+        }
         self.period = period
         self.heartbeatTimeout = heartbeatTimeout
         self.deviceName = device.name
         self.queue = queue
-        self.pipeline = pipeline
-        self.output = output
+        self.buffers = buffers
+        self.multiplications = Self.matrixSizes.map {
+            MPSMatrixMultiplication(device: device, resultRows: $0, resultColumns: $0, interiorColumns: $0)
+        }
     }
 
     deinit { stop() }
 
-    /// The default GPU's name if Sahara can heat with it (the device exists and
-    /// the heat shader compiles), or `nil`.
+    /// The default GPU's name if Sahara can heat with it, or `nil`.
     public static var usableDeviceName: String? {
         GPULoadGenerator()?.deviceName
     }
@@ -129,11 +126,20 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
     private func work() {
         let periodNanos = UInt64(period * 1_000_000_000)
         let timeoutNanos = UInt64(heartbeatTimeout * 1_000_000_000)
-        var rounds: UInt32 = 256
+        let slots = DispatchSemaphore(value: Self.batchesInFlight)
+        var sizeIndex = 0
+        defer {
+            // Let queued batches finish before the thread (and its buffers) go
+            // away, then hand the slots back: libdispatch traps if a semaphore
+            // is freed below its starting count.
+            var drained = 0
+            for _ in 0..<Self.batchesInFlight where slots.wait(timeout: .now() + 1) == .success { drained += 1 }
+            for _ in 0..<drained { slots.signal() }
+        }
 
         while true {
             let (duty, running, heartbeat) = state.withLock { ($0.duty, $0.running, $0.lastHeartbeat) }
-            guard running else { break }
+            guard running else { return }
 
             let cycleStart = DispatchTime.now().uptimeNanoseconds
             if cycleStart &- heartbeat > timeoutNanos {
@@ -141,21 +147,25 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
                 state.withLock {
                     $0.running = false; $0.duty = 0
                 }
-                break
+                return
             }
 
             let busyUntil = cycleStart + UInt64(Double(periodNanos) * duty)
             while DispatchTime.now().uptimeNanoseconds < busyUntil {
-                guard let seconds = runBatch(rounds: rounds) else {
-                    // The GPU reported an error: stop using it.
+                guard slots.wait(timeout: .now() + 1) == .success else { continue }
+                if state.withLock({ $0.failed }) { return }
+                if let seconds = state.withLock({ $0.lastBatchSeconds }) {
+                    sizeIndex = Self.nextSizeIndex(sizeIndex, measuredSeconds: seconds)
+                }
+                guard submitBatch(sizeIndex: sizeIndex, onDone: { slots.signal() }) else {
+                    slots.signal()
                     state.withLock {
                         $0.running = false; $0.duty = 0; $0.failed = true
                     }
                     return
                 }
-                state.withLock { $0.completedBatches += 1 }
-                rounds = Self.nextRounds(rounds, measuredSeconds: seconds)
             }
+            if state.withLock({ $0.failed }) { return }
 
             let elapsed = DispatchTime.now().uptimeNanoseconds &- cycleStart
             if elapsed < periodNanos {
@@ -164,33 +174,45 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         }
     }
 
-    /// Runs one batch and returns how long it took in seconds, or `nil` on error.
-    /// Wall-clock time, which also covers submission and never reads as zero
-    /// the way unreported GPU timestamps can.
-    private func runBatch(rounds: UInt32) -> Double? {
-        guard let buffer = queue.makeCommandBuffer(), let encoder = buffer.makeComputeCommandEncoder() else {
-            return nil
+    /// Queues one multiplication; `onDone` runs when it finishes. Returns
+    /// `false` if the batch couldn't be created.
+    private func submitBatch(sizeIndex: Int, onDone: @escaping @Sendable () -> Void) -> Bool {
+        guard let commandBuffer = queue.makeCommandBuffer() else { return false }
+        let size = Self.matrixSizes[sizeIndex]
+        let descriptor = MPSMatrixDescriptor(
+            rows: size, columns: size, rowBytes: size * MemoryLayout<Float16>.stride, dataType: .float16)
+        let matrices = buffers.map { MPSMatrix(buffer: $0, descriptor: descriptor) }
+        multiplications[sizeIndex].encode(
+            commandBuffer: commandBuffer, leftMatrix: matrices[0], rightMatrix: matrices[1],
+            resultMatrix: matrices[2])
+        let submitted = DispatchTime.now().uptimeNanoseconds
+        commandBuffer.addCompletedHandler { [state] buffer in
+            let succeeded = buffer.status == .completed
+            let gpuSeconds = buffer.gpuEndTime - buffer.gpuStartTime
+            // GPU timestamps can read as zero; fall back to wall-clock time.
+            let seconds =
+                gpuSeconds > 0
+                ? gpuSeconds : Double(DispatchTime.now().uptimeNanoseconds &- submitted) / 1_000_000_000
+            state.withLock {
+                if succeeded {
+                    $0.completedBatches += 1
+                    $0.lastBatchSeconds = seconds
+                } else {
+                    $0.failed = true; $0.running = false; $0.duty = 0
+                }
+            }
+            onDone()
         }
-        var rounds = rounds
-        let start = DispatchTime.now().uptimeNanoseconds
-        encoder.setComputePipelineState(pipeline)
-        encoder.setBuffer(output, offset: 0, index: 0)
-        encoder.setBytes(&rounds, length: MemoryLayout<UInt32>.size, index: 1)
-        let width = min(pipeline.maxTotalThreadsPerThreadgroup, 256)
-        encoder.dispatchThreads(
-            MTLSize(width: Self.gridSize, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
-        encoder.endEncoding()
-        buffer.commit()
-        buffer.waitUntilCompleted()
-        guard buffer.status == .completed else { return nil }
-        return Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000_000
+        commandBuffer.commit()
+        return true
     }
 
-    /// Scales the work per batch toward `batchSeconds` of GPU time.
-    static func nextRounds(_ rounds: UInt32, measuredSeconds: Double) -> UInt32 {
-        guard measuredSeconds > 0 else { return min(rounds * 2, maximumRounds) }
-        let scale = min(max(batchSeconds / measuredSeconds, 0.5), 2)
-        return UInt32(min(max(Double(rounds) * scale, 16), Double(maximumRounds)))
+    /// Picks the matrix size for the next batch: one step smaller if the last
+    /// batch ran over `maximumBatchSeconds`, one step larger if even 8x the
+    /// work would still fit.
+    static func nextSizeIndex(_ index: Int, measuredSeconds: Double) -> Int {
+        if measuredSeconds > maximumBatchSeconds { return max(index - 1, 0) }
+        if measuredSeconds * 8 <= maximumBatchSeconds { return min(index + 1, matrixSizes.count - 1) }
+        return index
     }
 }
