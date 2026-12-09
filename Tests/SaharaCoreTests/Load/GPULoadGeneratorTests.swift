@@ -4,7 +4,7 @@ import Testing
 
 @testable import SaharaCore
 
-@Suite("GPU load generator", .serialized, .enabled(if: GPULoadGenerator() != nil, "needs a Metal GPU"))
+@Suite("GPU load generator", .serialized, .enabled(if: GPULoadGenerator.usableDeviceName != nil, "needs a Metal GPU"))
 struct GPULoadGeneratorTests {
     @Test func runsBatchesAndStopsCleanly() throws {
         let load = try #require(GPULoadGenerator(period: 0.02))

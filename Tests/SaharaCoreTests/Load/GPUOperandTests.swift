@@ -27,4 +27,8 @@ struct GPUOperandTests {
         #expect(GPULoadGenerator.randomOperands(count: 1_000, seed: 1) == Array(values.prefix(1_000)))
         #expect(GPULoadGenerator.randomOperands(count: 1_000, seed: 2) != Array(values.prefix(1_000)))
     }
+
+    @Test func emptyRequestGivesNoValues() {
+        #expect(GPULoadGenerator.randomOperands(count: 0, seed: 1).isEmpty)
+    }
 }

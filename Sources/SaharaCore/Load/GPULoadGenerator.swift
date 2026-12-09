@@ -55,14 +55,13 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         let count = largest * largest
         var buffers: [any MTLBuffer] = []
         for seed: UInt64 in [1, 2] {
-            let values = Self.randomOperands(count: count, seed: seed)
             guard
-                let buffer = values.withUnsafeBytes({ bytes in
-                    bytes.baseAddress.flatMap {
-                        device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared)
-                    }
-                })
+                let buffer = device.makeBuffer(
+                    length: count * MemoryLayout<Float>.stride, options: .storageModeShared)
             else { return nil }
+            // Written in place: no intermediate array to build and copy.
+            Self.fillRandomOperands(
+                buffer.contents().bindMemory(to: Float.self, capacity: count), count: count, seed: seed)
             buffers.append(buffer)
         }
         // The result is never read.
@@ -84,8 +83,11 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
     deinit { stop() }
 
     /// The default GPU's name if Sahara can heat with it, or `nil`.
+    /// Checks the device without building a generator, so `sahara status`
+    /// doesn't allocate and fill 48 MB of matrices just to print a name.
     public static var usableDeviceName: String? {
-        GPULoadGenerator()?.deviceName
+        guard let device = MTLCreateSystemDefaultDevice(), MPSSupportsMTLDevice(device) else { return nil }
+        return device.name
     }
 
     /// Batches finished so far, for tests and diagnostics.
@@ -215,14 +217,22 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
         return true
     }
 
-    /// `count` random operands in `-0.1...0.1`, with random signs and mantissas
-    /// so the multipliers' bits keep switching. Random signs make products
-    /// mostly cancel, so results stay small however large the matrix. Uses a
-    /// SplitMix64 generator: fast (8 million values in well under a second)
-    /// and deterministic for a given seed.
+    /// `count` random operands in `-0.1...0.1`; see `fillRandomOperands`.
     static func randomOperands(count: Int, seed: UInt64) -> [Float] {
+        [Float](unsafeUninitializedCapacity: count) { values, initialized in
+            if let start = values.baseAddress { fillRandomOperands(start, count: count, seed: seed) }
+            initialized = count
+        }
+    }
+
+    /// Writes `count` random operands in `-0.1...0.1` to `destination`, with
+    /// random signs and mantissas so the multipliers' bits keep switching.
+    /// Random signs make products mostly cancel, so results stay small however
+    /// large the matrix. Uses a SplitMix64 generator: fast, and deterministic
+    /// for a given seed.
+    static func fillRandomOperands(_ destination: UnsafeMutablePointer<Float>, count: Int, seed: UInt64) {
         var state = seed
-        return (0..<count).map { _ in
+        for index in 0..<count {
             state &+= 0x9E37_79B9_7F4A_7C15
             var z = state
             z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
@@ -230,7 +240,7 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
             z ^= z >> 31
             // Top 24 bits give a uniform value in 0..<1.
             let unit = Float(z >> 40) / Float(1 << 24)
-            return (unit * 2 - 1) * 0.1
+            destination[index] = (unit * 2 - 1) * 0.1
         }
     }
 
