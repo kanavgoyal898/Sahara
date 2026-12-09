@@ -18,7 +18,7 @@ curl -fsSL https://raw.githubusercontent.com/kanavgoyal898/Sahara/main/scripts/i
 
 The script downloads the latest release, verifies its SHA-256 checksum, and installs
 `sahara` to `/usr/local/bin`, or to `~/.local/bin` if that isn't writable. Set
-`SAHARA_VERSION=0.5.1` to pin a version or `SAHARA_INSTALL_DIR=...` to choose where it goes.
+`SAHARA_VERSION=0.5.2` to pin a version or `SAHARA_INSTALL_DIR=...` to choose where it goes.
 
 **Homebrew:**
 
@@ -273,7 +273,7 @@ make universal               # universal binary in dist/sahara
    bump `version` in `Sources/SaharaCLI/Sahara.swift` to match.
 2. Open a pull request with those changes (`main` only accepts pull requests that
    pass CI), squash-merge it, then tag the merge commit and push the tag:
-   `git tag -a v0.5.1 -m "Sahara 0.5.1" && git push origin v0.5.1`.
+   `git tag -a v0.5.2 -m "Sahara 0.5.2" && git push origin v0.5.2`.
 3. The [release workflow](.github/workflows/release.yml) tests, builds and signs a
    universal binary, publishes the GitHub release with its checksum, and commits the
    updated Homebrew formula to `main` using the `FORMULA_DEPLOY_KEY` deploy key, the

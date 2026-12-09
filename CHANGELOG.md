@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
 ### Fixed
 - Effort no longer swings between 0% and 100% every couple of minutes once the
   fans pass 45%. A slow fan governor now caps effort to hold the fans near 45%,
@@ -128,7 +130,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/kanavgoyal898/Sahara/compare/v0.3.0...v0.4.0
