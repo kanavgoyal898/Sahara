@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format is based on
   more however warm the case was.
 - A schedule is no longer lost when launchd refuses its replacement, for example
   over SSH with nobody logged in. The old schedule is put back instead.
+- Memory no longer grows while the GPU heats. It grew by about 2 MB every second
+  on an M3 Pro, which adds up to gigabytes over a full session.
 
 ### Changed
 - `sahara schedule remove` only removes warm-ups that start at the given time.
