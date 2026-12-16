@@ -167,7 +167,10 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
                 if let seconds = state.withLock({ $0.lastBatchSeconds }) {
                     sizeIndex = Self.nextSizeIndex(sizeIndex, measuredSeconds: seconds)
                 }
-                guard submitBatch(sizeIndex: sizeIndex, onDone: { slots.signal() }) else {
+                // Metal autoreleases its objects, and this thread has no pool of
+                // its own: without one they pile up until the session ends.
+                let submitted = autoreleasepool { submitBatch(sizeIndex: sizeIndex, onDone: { slots.signal() }) }
+                guard submitted else {
                     slots.signal()
                     state.withLock {
                         $0.running = false; $0.duty = 0; $0.failed = true
