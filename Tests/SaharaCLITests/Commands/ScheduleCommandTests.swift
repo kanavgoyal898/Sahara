@@ -1,3 +1,4 @@
+import SaharaCore
 import Testing
 
 @testable import SaharaCLI
@@ -19,6 +20,24 @@ struct ScheduleCommandTests {
     ])
     func rejectsInvalidSchedules(arguments: [String]) {
         #expect(throws: (any Error).self) { _ = try ScheduleAddCommand.parse(arguments) }
+    }
+
+    @Test func removeMatchesStartTimesOnly() throws {
+        let start = try #require(ClockTime.parse("8:30"))
+        let ready = try #require(ClockTime.parse("9:00"))
+        let schedules = [WarmupSchedule(start: start)]
+        #expect(ScheduleRemoveCommand.matches(schedules, startingAt: start) == schedules)
+        #expect(ScheduleRemoveCommand.matches(schedules, startingAt: ready).isEmpty)
+    }
+
+    @Test func removeSuggestsTheScheduleThatIsWarmByThen() throws {
+        let start = try #require(ClockTime.parse("8:30"))
+        let ready = try #require(ClockTime.parse("9:00"))
+        let schedules = [WarmupSchedule(start: start), WarmupSchedule(start: start, days: .weekends)]
+        let hints = ScheduleRemoveCommand.hints(schedules, readyAt: ready)
+        #expect(hints.count == 1)  // One command removes both.
+        #expect(hints.first?.contains("sahara schedule remove 08:30") == true)
+        #expect(ScheduleRemoveCommand.hints(schedules, readyAt: start).isEmpty)
     }
 
     @Test func removeNeedsATimeOrAllButNotBoth() {

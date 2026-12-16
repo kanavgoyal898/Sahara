@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format is based on
 - Heating is cut when the case is already above its target: effort falls to zero
   between the target and 1 °C above it. Before, Sahara kept the CPU at 55 °C or
   more however warm the case was.
+- A schedule is no longer lost when launchd refuses its replacement, for example
+  over SSH with nobody logged in. The old schedule is put back instead.
+
+### Changed
+- `sahara schedule remove` only removes warm-ups that start at the given time.
+  Before, `remove 9:00` could delete one that starts at 8:30. It now names that
+  one and shows the command that removes it.
 
 ## [0.5.3] - 2026-12-10
 

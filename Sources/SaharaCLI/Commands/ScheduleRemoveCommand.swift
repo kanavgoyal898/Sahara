@@ -6,8 +6,8 @@ struct ScheduleRemoveCommand: ParsableCommand {
         commandName: "remove",
         abstract: "Remove scheduled warm-ups.",
         discussion: """
-            Removes every warm-up that starts at the given time, on any days. If none
-            start then, removes those that are warm by then (added with --ready-by).
+            Removes every warm-up that starts at the given time, on any days. For one
+            added with --ready-by, give its start time: sahara schedule list shows it.
             """
     )
 
@@ -28,6 +28,18 @@ struct ScheduleRemoveCommand: ParsableCommand {
         }
     }
 
+    static func matches(_ schedules: [WarmupSchedule], startingAt time: ClockTime?) -> [WarmupSchedule] {
+        schedules.filter { $0.start == time }
+    }
+
+    /// How to remove the warm-ups that are warm by `time`, in case the user gave
+    /// the --ready-by time. Only suggested: a plain start time can match too.
+    static func hints(_ schedules: [WarmupSchedule], readyAt time: ClockTime?) -> [String] {
+        Set(schedules.filter { $0.readyAt == time }.map(\.start)).sorted().map {
+            "The one that starts at \($0) is warm by then. To remove it: sahara schedule remove \($0)"
+        }
+    }
+
     func run() throws {
         let terminal = Terminal()
         let updated = ScheduleStore.standard().migrateLegacyJobs()
@@ -40,14 +52,13 @@ struct ScheduleRemoveCommand: ParsableCommand {
         if all {
             matches = schedules
         } else {
-            let time = ClockTime.parse(time ?? "")
-            let starting = schedules.filter { $0.start == time }
-            matches = starting.isEmpty ? schedules.filter { $0.readyAt == time } : starting
+            matches = Self.matches(schedules, startingAt: ClockTime.parse(time ?? ""))
         }
         guard !matches.isEmpty else {
             terminal.line(all ? "No warm-ups scheduled." : "No warm-up is scheduled at \(time ?? "").")
-            if !all { throw ExitCode(1) }
-            return
+            if all { return }
+            Self.hints(schedules, readyAt: ClockTime.parse(time ?? "")).forEach { terminal.line($0) }
+            throw ExitCode(1)
         }
         do {
             try store.remove(matches)
