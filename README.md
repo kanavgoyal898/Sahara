@@ -134,7 +134,7 @@ sahara schedule remove 8:30                         # or --all
 
 `--ready-by` starts early by how long warming takes, 30 minutes. Days can be `daily` (the default), `weekdays`, `weekends`, or a
 list such as `mon,wed,fri`. Adding the same time and days again replaces that
-schedule.
+schedule. `schedule remove` takes the start time, which `schedule list` shows.
 
 Each schedule is a per-user launchd job in `~/Library/LaunchAgents`, so it needs
 no admin rights and survives restarts. It runs a normal unattended session, logged

@@ -57,6 +57,53 @@ struct ScheduleStoreTests {
         #expect(store.list().isEmpty)
     }
 
+    @Test func failedReplacementKeepsAndReloadsTheOldSchedule() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let services = RecordingServices(failingAttempts: 2...2)
+        let store = store(services)
+        let old = WarmupSchedule(start: at(8), preset: .cozy)
+        try store.add(old, executable: "/s")
+        let before = try Data(contentsOf: store.fileURL(for: old))
+
+        #expect(throws: ScheduleError.self) {
+            try store.add(WarmupSchedule(start: at(8), preset: .toasty), executable: "/s")
+        }
+        #expect(try Data(contentsOf: store.fileURL(for: old)) == before)
+        #expect(store.list() == [old])
+        #expect(services.snapshot.loaded.count == 2)  // The first add, then the old one put back.
+    }
+
+    @Test func saysSoWhenTheOldScheduleCannotBeReloadedEither() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(RecordingServices(failingAttempts: 2...3))
+        let old = WarmupSchedule(start: at(8), preset: .cozy)
+        try store.add(old, executable: "/s")
+        #expect(throws: ScheduleError.previousNotReloaded("Bootstrap failed: 5: Input/output error")) {
+            try store.add(WarmupSchedule(start: at(8), preset: .toasty), executable: "/s")
+        }
+        #expect(store.list() == [old])
+    }
+
+    @Test func failedMigrationKeepsTheLegacyJob() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(RecordingServices(failLoads: true))
+        let schedule = WarmupSchedule(start: at(8))
+        let legacy = try writeLegacyJob(for: schedule, in: store)
+
+        #expect(store.migrateLegacyJobs() == 0)
+        #expect(try Data(contentsOf: store.fileURL(for: schedule)) == legacy)  // Still there for the next run.
+    }
+
+    /// Writes a job file as v0.4.0 did, with --mode, and returns its contents.
+    func writeLegacyJob(for schedule: WarmupSchedule, in store: ScheduleStore) throws -> Data {
+        var plist = LaunchAgent.propertyList(for: schedule, executable: "/s", logFile: "/l")
+        plist["ProgramArguments"] = ["/s", "start", "--no-interactive", "--mode", "chassis", "--preset", "cozy"]
+        let data = try LaunchAgent.encode(plist)
+        try FileManager.default.createDirectory(at: store.agentsDirectory, withIntermediateDirectories: true)
+        try data.write(to: store.fileURL(for: schedule))
+        return data
+    }
+
     @Test func removeUnloadsAndDeletes() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let services = RecordingServices()

@@ -32,23 +32,42 @@ public struct ScheduleStore: Sendable {
     }
 
     /// Saves and loads `schedule`, replacing any schedule with the same start time and days.
+    /// If launchd refuses it, the schedule it would have replaced is put back.
     public func add(_ schedule: WarmupSchedule, executable: String) throws(ScheduleError) {
         let url = fileURL(for: schedule)
         let plist = LaunchAgent.propertyList(
             for: schedule, executable: executable, logFile: logURL(for: schedule).path)
+        let previous: Data?
         do {
+            previous = FileManager.default.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil
             try FileManager.default.createDirectory(at: agentsDirectory, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
-            services.unload(label: schedule.label)
             try LaunchAgent.encode(plist).write(to: url, options: .atomic)
         } catch {
             throw .fileSystem(error.localizedDescription)
         }
+        services.unload(label: schedule.label)
         do {
             try services.load(plistAt: url)
         } catch {
-            // Don't leave a job file behind that launchd never accepted.
-            try? FileManager.default.removeItem(at: url)
+            if let previous {
+                do {
+                    try previous.write(to: url, options: .atomic)
+                } catch {
+                    throw .fileSystem(error.localizedDescription)
+                }
+                do {
+                    try services.load(plistAt: url)
+                } catch {
+                    // Say, over SSH with nobody logged in. launchd loads the
+                    // file at the next login.
+                    guard case .launchctlFailed(let output) = error else { throw error }
+                    throw .previousNotReloaded(output)
+                }
+            } else {
+                // Don't leave a job file behind that launchd never accepted.
+                try? FileManager.default.removeItem(at: url)
+            }
             throw error
         }
     }
