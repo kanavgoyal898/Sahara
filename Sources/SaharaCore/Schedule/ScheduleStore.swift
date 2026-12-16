@@ -51,10 +51,19 @@ public struct ScheduleStore: Sendable {
             try services.load(plistAt: url)
         } catch {
             if let previous {
-                // Even if launchd refuses this too (say, over SSH with nobody
-                // logged in), it loads the file at the next login.
-                try? previous.write(to: url, options: .atomic)
-                try? services.load(plistAt: url)
+                do {
+                    try previous.write(to: url, options: .atomic)
+                } catch {
+                    throw .fileSystem(error.localizedDescription)
+                }
+                do {
+                    try services.load(plistAt: url)
+                } catch {
+                    // Say, over SSH with nobody logged in. launchd loads the
+                    // file at the next login.
+                    guard case .launchctlFailed(let output) = error else { throw error }
+                    throw .previousNotReloaded(output)
+                }
             } else {
                 // Don't leave a job file behind that launchd never accepted.
                 try? FileManager.default.removeItem(at: url)
