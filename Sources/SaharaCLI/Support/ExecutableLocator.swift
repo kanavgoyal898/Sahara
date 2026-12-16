@@ -19,14 +19,18 @@ enum ExecutableLocator {
     ) -> String? {
         guard !argv0.isEmpty else { return nil }
         if argv0.contains("/") {
-            let absolute = argv0.hasPrefix("/") ? argv0 : workingDirectory + "/" + argv0
-            return URL(fileURLWithPath: absolute).standardized.path
+            return absolute(argv0, workingDirectory: workingDirectory)
         }
         for directory in searchPath.split(separator: ":") where !directory.isEmpty {
-            let candidate = directory + "/" + argv0
+            // PATH can hold relative entries such as `.`, which launchd couldn't find.
+            let candidate = absolute(directory + "/" + argv0, workingDirectory: workingDirectory)
             if isExecutable(candidate) { return candidate }
         }
         return nil
+    }
+
+    private static func absolute(_ path: String, workingDirectory: String) -> String {
+        URL(fileURLWithPath: path.hasPrefix("/") ? path : workingDirectory + "/" + path).standardized.path
     }
 
     /// True for binaries inside a SwiftPM build folder, which move or vanish on clean.

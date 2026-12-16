@@ -131,4 +131,29 @@ struct ChassisSessionTests {
         #expect(SessionConfig(mode: .chassis, targetCelsius: 34).duration == 45 * 60)
         #expect(SessionConfig(mode: .cpu, targetCelsius: 70).duration == 30 * 60)
     }
+
+    @Test func oneFailedReadAtStartDoesNotHideTheBatterySensor() {
+        let readings = session(temps: [.failure(.unavailable), snapshot(cpu: 60, battery: 30)]).sampleForStart()
+        #expect(HeatMode.suited(to: readings) == .chassis)
+        #expect(readings.consecutiveSensorFailures == 0)
+    }
+
+    @Test func oneReadWithoutTheBatteryAtStartDoesNotHideItsSensor() {
+        // As `sahara start` probes: in cpu mode, before it knows which to use.
+        let probe = HeatSession(
+            config: SessionConfig(mode: .cpu, targetCelsius: 65),
+            temperatures: ScriptedTemperatures([snapshot(cpu: 60, battery: nil), snapshot(cpu: 60, battery: 30)]),
+            system: FixedSystemState(), power: FixedPower(), load: RecordingLoad(), clock: FakeClock())
+        #expect(HeatMode.suited(to: probe.sampleForStart()) == .chassis)
+    }
+
+    @Test func preflightRetriesAFailedRead() {
+        let session = session(temps: [.failure(.unavailable), snapshot(cpu: 60, battery: 30)])
+        #expect(session.preflight() == .proceed(maxDuty: 1, warning: nil))
+    }
+
+    @Test func refusesToStartWhenEveryReadFails() {
+        let readings = session(temps: [.failure(.unavailable)]).sampleForStart()
+        #expect(SafetyPolicy().evaluate(readings) == .abort(.sensorFailure))
+    }
 }

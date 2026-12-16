@@ -16,6 +16,9 @@ public final class HeatSession {
     /// slept, or the process was suspended) this keeps the ramp limit meaningful.
     static let maximumTicksPerStep = 5.0
 
+    /// Seconds between tries when a sensor read fails before starting.
+    static let startRetryInterval = 0.2
+
     private let config: SessionConfig
     private let temperatures: any TemperatureSource
     private let system: any SystemStateProvider
@@ -72,9 +75,25 @@ public final class HeatSession {
         )
     }
 
+    /// Samples before a session starts, trying again if a read fails or has no
+    /// battery temperature. A single glitch mustn't look like a Mac without a
+    /// battery sensor. If every read fails, the safety policy refuses to start.
+    public func sampleForStart() -> Readings {
+        var readings = sample()
+        var attempts = 1
+        while readings.consecutiveSensorFailures > 0 || readings.batteryCelsius == nil,
+            attempts < config.limits.maxConsecutiveSensorFailures
+        {
+            clock.sleep(Self.startRetryInterval)
+            readings = sample()
+            attempts += 1
+        }
+        return readings
+    }
+
     /// Checks whether a session may start, without generating any load.
     public func preflight() -> SafetyDecision {
-        let readings = sample()
+        let readings = sampleForStart()
         if config.mode == .chassis && readings.batteryCelsius == nil {
             return .abort(.chassisSensorUnavailable)
         }

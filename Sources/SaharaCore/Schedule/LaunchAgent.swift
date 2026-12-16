@@ -25,7 +25,7 @@ public enum LaunchAgent {
     }
 
     /// The schedule a job file describes, or `nil` if it isn't one of Sahara's.
-    public static func decode(_ data: Data) -> WarmupSchedule? {
+    public static func decode(_ data: Data, mode: HeatMode = .chassis) -> WarmupSchedule? {
         guard
             let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
             let label = plist["Label"] as? String, label.hasPrefix(WarmupSchedule.labelPrefix),
@@ -37,7 +37,7 @@ public enum LaunchAgent {
         // launchd accepts 0 or 7 for Sunday.
         let weekdays = Set(intervals.compactMap { $0["Weekday"] }.map { $0 == 0 ? 7 : $0 })
         let days = weekdays.isEmpty ? .daily : (ScheduleDays(weekdays) ?? .daily)
-        return WarmupSchedule(arguments: Array(arguments.dropFirst()), start: start, days: days)
+        return WarmupSchedule(arguments: Array(arguments.dropFirst()), start: start, days: days, mode: mode)
     }
 
     /// `true` if a job file passes options that `sahara start` no longer accepts.

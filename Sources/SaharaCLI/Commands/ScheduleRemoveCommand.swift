@@ -47,7 +47,7 @@ struct ScheduleRemoveCommand: ParsableCommand {
             terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
         }
         let store = ScheduleStore.standard()
-        let schedules = store.list()
+        let schedules = store.list(mode: .detect(from: HIDTemperatureSource()))
         let matches: [WarmupSchedule]
         if all {
             matches = schedules
