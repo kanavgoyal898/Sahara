@@ -44,4 +44,19 @@ struct ChassisControllerTests {
         for _ in 0..<1_000 { _ = controller.update(target: 30, chassis: 40, fanLoad: 1, dt: 1) }
         #expect(controller.aimCelsius == 55)
     }
+
+    @Test func effortCapTapersToZeroAboveTheTarget() {
+        let cap = { ChassisController.effortCap(target: 34, chassis: $0) }
+        #expect(cap(20) == 1)
+        #expect(cap(34) == 1)
+        #expect(cap(34.5) == 0.5)
+        #expect(cap(34 + ChassisController.overshootMargin) == 0)
+        #expect(cap(39) == 0)
+        #expect(cap(nil) == 1)
+    }
+
+    @Test func heatingIsCutWellBeforeTheBatteryStop() {
+        let hottest = SafetyLimits.chassisTargetCeiling + ChassisController.overshootMargin
+        #expect(hottest < SafetyLimits().batteryAbortCelsius)
+    }
 }

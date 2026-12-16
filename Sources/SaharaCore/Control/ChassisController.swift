@@ -10,11 +10,16 @@
 ///   for them made effort swing between 0% and 100%.
 /// - The aim always stays within `aimRange`, by default 55 °C to 3 °C below the
 ///   CPU target ceiling, leaving room for overshoot before the emergency stop.
+/// - The lowest aim is still warmer than an idle CPU, so the aim alone can't
+///   stop heating a case that is already too warm: `effortCap` does that.
 /// - Without a chassis reading the aim holds steady; the safety policy still
-///   applies to every tick.
+///   applies to every tick, and stops the session if the reading stays away.
 public struct ChassisController: Sendable {
     /// The aim stops rising once the fans pass this share of their range.
     public static let defaultFanLoadThreshold = FanGovernor.defaultTargetLoad
+
+    /// Degrees above the chassis target at which heating is cut entirely.
+    public static let overshootMargin: Double = 1
 
     /// CPU aim change per second, per °C of chassis error (while below target).
     public var riseRate: Double
@@ -43,6 +48,14 @@ public struct ChassisController: Sendable {
     /// `true` if the fans are working hard enough that the aim backs off.
     public func fansAreLimiting(_ fanLoad: Double?) -> Bool {
         (fanLoad ?? 0) > fanLoadThreshold
+    }
+
+    /// The most effort allowed for a chassis temperature: 1 up to the target,
+    /// falling evenly to 0 at `overshootMargin` above it. A taper rather than a
+    /// cut-off, so effort doesn't swing around the target.
+    public static func effortCap(target: Double, chassis: Double?) -> Double {
+        guard let chassis else { return 1 }
+        return min(max(1 - (chassis - target) / overshootMargin, 0), 1)
     }
 
     /// Updates and returns the CPU aim.

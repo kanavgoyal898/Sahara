@@ -165,12 +165,12 @@ them can stop the heating.
 
 | Layer | Behaviour |
 |-------|-----------|
-| **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. |
+| **Closed-loop control** | A PI controller steers the *hottest* CPU die sensor toward the target. It backs off as it nears the target and stops heating entirely 3 °C above it. Ramp-up is capped at 10 %/s. When warming the case, effort also falls to zero as the case goes from its target to 1 °C above it. |
 | **Fan cap** | When warming the case, a slow governor caps effort to hold the fans near 45% of their range, so heat stays in the case instead of going out the vents. It eases effort down gradually, never below 25%, rather than cutting it outright. |
 | **Target ceiling** | CPU targets are clamped to 40–85 °C; Apple Silicon is designed to run up to about 100 °C. Case targets are clamped to 30–37 °C, below the 40 °C battery stop, and the CPU aim that warms the case stays within 55–82 °C, below the CPU ceiling. |
 | **Emergency stop** | Stops if any chip die sensor (CPU or GPU) reaches 95 °C or the battery reaches 40 °C. |
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
-| **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. |
+| **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. When warming the case, a missing battery reading counts as one. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
 | **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
@@ -219,7 +219,7 @@ flowchart TD
     D -- yes --> Z
     D -- no --> E{"CPU at or above 95 °C,<br/>or battery at or above 40 °C?"}
     E -- yes --> Z
-    E -- no --> F{"3 sensor failures<br/>in a row?"}
+    E -- no --> F{"3 sensor failures in a row<br/>(no battery reading counts<br/>when warming the case)?"}
     F -- yes --> Z
     F -- no --> G["Proceed: cap 100%,<br/>40% with no CPU sensor,<br/>30% under fair pressure"]
 ```
