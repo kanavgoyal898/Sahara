@@ -27,6 +27,19 @@ struct LoadGeneratorTests {
         load.stop()
     }
 
+    @Test func runsAgainAfterTheWatchdogStoppedIt() {
+        let load = LoadGenerator(workerCount: 2, period: 0.02, heartbeatTimeout: 0.1)
+        load.start()
+        Thread.sleep(forTimeInterval: 0.4)  // no heartbeats
+        #expect(!load.isRunning)
+        load.stop()
+        load.start()
+        load.setDuty(0.2)
+        Thread.sleep(forTimeInterval: 0.05)
+        #expect(load.isRunning)
+        load.stop()
+    }
+
     @Test func workersRunAtUserInitiatedPriorityByDefault() {
         #expect(LoadGenerator(workerCount: 1).qualityOfService == .userInitiated)
         #expect(LoadGenerator(workerCount: 1, qualityOfService: .utility).qualityOfService == .utility)

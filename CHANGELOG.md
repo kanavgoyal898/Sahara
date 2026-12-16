@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format is based on
 - A scheduled warm-up missed while the Mac slept is skipped instead of running
   whenever the Mac next wakes.
 - A setup menu left open no longer blocks scheduled warm-ups.
+- After a GPU error the CPU takes over the GPU's share of the effort. Before, the
+  first 40% of effort produced no heat.
+- Heating picks up again after Ctrl-Z and `fg`. Before, the session went on without
+  heating. Ctrl-Z is off in the dashboard, where it left the terminal unusable.
 
 ### Changed
 - `sahara schedule remove` only removes warm-ups that start at the given time.

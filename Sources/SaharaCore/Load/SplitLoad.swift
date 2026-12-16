@@ -5,7 +5,8 @@
 /// 18–22 W flat out. So the first `gpuShare` of effort brings the GPU up to
 /// full, and the rest goes to the CPU, whose duty cycling costs nothing. When
 /// the controller eases off (near target, or because the fans are up), the CPU
-/// gives way first and the GPU keeps running at full power.
+/// gives way first and the GPU keeps running at full power. If the GPU fails,
+/// the CPU takes the whole range.
 public final class SplitLoad: LoadSink, @unchecked Sendable {
     public let cpu: any LoadSink
     public let gpu: any LoadSink
@@ -39,10 +40,13 @@ public final class SplitLoad: LoadSink, @unchecked Sendable {
 
     /// Refreshes both watchdogs on every call, even when a part gets zero.
     public func setDuty(_ duty: Double) {
-        let (cpuDuty, gpuDuty) = Self.duties(for: duty, gpuShare: gpuShare)
+        let (cpuDuty, gpuDuty) = Self.duties(for: duty, gpuShare: gpu.hasFailed ? 0 : gpuShare)
         cpu.setDuty(cpuDuty)
         gpu.setDuty(gpuDuty)
     }
+
+    /// A GPU that failed for good doesn't count: the CPU carries on without it.
+    public var isRunning: Bool { cpu.isRunning && (gpu.isRunning || gpu.hasFailed) }
 
     public func stop() {
         cpu.stop()

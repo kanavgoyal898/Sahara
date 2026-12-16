@@ -174,4 +174,29 @@ struct HeatSessionTests {
         #expect(duties[2] <= duties[1] + step + 1e-9)
         #expect(duties[2] < 1)
     }
+
+    @Test func restartsALoadWhoseWatchdogTripped() {
+        let load = RecordingLoad(tripsAfter: 20)
+        let session = HeatSession(
+            config: SessionConfig(targetCelsius: 80, duration: 40),
+            temperatures: ScriptedTemperatures(cpu: [40]), system: FixedSystemState(), power: FixedPower(),
+            load: load, clock: FakeClock())
+        let summary = session.run()
+        let log = load.snapshot
+        #expect(summary.outcome == .completed)
+        #expect(log.starts == 2)  // Restarted once, not on every tick.
+        #expect(log.duties[19] == 1)
+        #expect(log.duties[20] <= HeatController().maxRampPerSecond + 1e-9)  // Ramps up from zero again.
+        #expect(log.duties[35] == 1)
+    }
+
+    @Test func doesNotRestartALoadThatFailedForGood() {
+        let load = RecordingLoad(hasFailed: true)
+        let session = HeatSession(
+            config: SessionConfig(targetCelsius: 80, duration: 10),
+            temperatures: ScriptedTemperatures(cpu: [40]), system: FixedSystemState(), power: FixedPower(),
+            load: load, clock: FakeClock())
+        _ = session.run()
+        #expect(load.snapshot.starts == 1)
+    }
 }

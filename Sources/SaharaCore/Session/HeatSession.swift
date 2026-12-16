@@ -145,6 +145,14 @@ public final class HeatSession {
                 let dt =
                     ticks == 0
                     ? config.tickInterval : min(now - lastTick, config.tickInterval * Self.maximumTicksPerStep)
+                if !load.isRunning && !load.hasFailed {
+                    // The watchdog ended the work while this loop was held up,
+                    // for example by Ctrl-Z and `fg`. Wait for the old workers
+                    // to exit, then start again and ramp up from zero.
+                    load.stop()
+                    load.start()
+                    controller.reset()
+                }
                 let target = control.targetCelsius
                 let isPaused = control.isPaused
                 var notes = [warning].compactMap { $0 }

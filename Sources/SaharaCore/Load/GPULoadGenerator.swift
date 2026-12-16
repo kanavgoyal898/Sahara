@@ -99,14 +99,14 @@ public final class GPULoadGenerator: LoadSink, @unchecked Sendable {
     public var hasFailed: Bool { state.withLock { $0.failed } }
 
     public func start() {
-        let alreadyRunning = state.withLock { s -> Bool in
-            if s.running { return true }
+        let nothingToStart = state.withLock { s -> Bool in
+            if s.running || s.failed { return true }
             s.running = true
             s.duty = 0
             s.lastHeartbeat = DispatchTime.now().uptimeNanoseconds
             return false
         }
-        guard !alreadyRunning else { return }
+        guard !nothingToStart else { return }
         group.enter()
         let thread = Thread { [self] in
             defer { group.leave() }
