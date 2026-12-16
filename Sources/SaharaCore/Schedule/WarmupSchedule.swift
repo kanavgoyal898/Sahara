@@ -42,6 +42,9 @@ public struct WarmupSchedule: Equatable, Sendable {
     /// When the Mac should be warm.
     public var readyAt: ClockTime { start.adding(minutes: Int(mode.warmUpLead / 60)).time }
 
+    /// `false` if the session ends before the Mac has had time to get warm.
+    public var lastsUntilReady: Bool { duration >= mode.warmUpLead }
+
     public var targetCelsius: Double { target ?? preset.target(for: mode) }
 
     /// Unique per start time and days, so adding the same slot again replaces it.
@@ -82,13 +85,12 @@ public struct WarmupSchedule: Equatable, Sendable {
     }
 
     /// Rebuilds a schedule from `arguments`, as stored in a launchd job.
-    public init?(arguments: [String], start: ClockTime, days: ScheduleDays) {
+    public init?(arguments: [String], start: ClockTime, days: ScheduleDays, mode: HeatMode = .chassis) {
         guard arguments.first == "start" else { return nil }
         func value(_ flag: String) -> String? {
             arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
         }
         // v0.4.0 stored --mode; it's ignored here and dropped on migration.
-        let mode = HeatMode.chassis
         let preset = value("--preset").flatMap(Preset.init(rawValue:)) ?? .cozy
         let target = value("--target").flatMap(Double.init)
         let duration = value("--duration").flatMap { try? SessionDuration.parse($0) }

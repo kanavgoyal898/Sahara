@@ -52,6 +52,13 @@ public enum HeatMode: String, CaseIterable, Sendable {
         }
     }
 
+    /// The mode a session on this Mac would use, for describing schedules.
+    /// Assumes a battery sensor if the sensors can't be read right now.
+    public static func detect(from source: any TemperatureSource) -> HeatMode {
+        guard let snapshot = try? source.read() else { return .chassis }
+        return snapshot.battery == nil ? .cpu : .chassis
+    }
+
     /// Steer by the case (battery) temperature when there's a sensor for it,
     /// and by the CPU otherwise (for example on desktop Macs).
     public static func suited(to readings: Readings) -> HeatMode {

@@ -37,7 +37,7 @@ Homebrew versions, which don't have the command.
 ```sh
 git clone https://github.com/kanavgoyal898/Sahara.git
 cd Sahara
-make install                 # installs to /usr/local/bin; use PREFIX=~/.local for a user install
+make install                 # installs to /usr/local/bin; use PREFIX="$HOME/.local" for a user install
 ```
 
 To update, run `sahara update`. It upgrades a Homebrew install with `brew upgrade sahara`,
@@ -132,7 +132,8 @@ sahara schedule list
 sahara schedule remove 8:30                         # or --all
 ```
 
-`--ready-by` starts early by how long warming takes, 30 minutes. Days can be `daily` (the default), `weekdays`, `weekends`, or a
+`--ready-by` starts early by how long warming takes, 30 minutes, so its `--duration`
+can't be shorter than that. Days can be `daily` (the default), `weekdays`, `weekends`, or a
 list such as `mon,wed,fri`. Adding the same time and days again replaces that
 schedule. `schedule remove` takes the start time, which `schedule list` shows.
 

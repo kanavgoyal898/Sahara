@@ -26,6 +26,14 @@ All notable changes to this project are documented here. The format is based on
   first 40% of effort produced no heat.
 - Heating picks up again after Ctrl-Z and `fg`. Before, the session went on without
   heating. Ctrl-Z is off in the dashboard, where it left the terminal unusable.
+- One failed sensor read at startup no longer makes a MacBook steer by the CPU for
+  the whole session.
+- On Macs without a battery sensor, `sahara schedule add` refuses `--target`, which
+  would fail every time it ran, and shows the targets and lead time they really use.
+- `sahara schedule add` refuses a `--ready-by` warm-up whose `--duration` would end
+  before that time.
+- A schedule added through a relative `PATH` entry such as `.` now saves a full path.
+- The README's user install command works in zsh: `make install PREFIX="$HOME/.local"`.
 
 ### Changed
 - `sahara schedule remove` only removes warm-ups that start at the given time.

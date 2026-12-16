@@ -11,7 +11,7 @@ struct ScheduleListCommand: ParsableCommand {
         if updated > 0 {
             terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
         }
-        let entries = ScheduleStore.standard().entries()
+        let entries = ScheduleStore.standard().entries(mode: .detect(from: HIDTemperatureSource()))
         guard !entries.isEmpty else {
             terminal.line("No warm-ups scheduled. Add one with: sahara schedule add 8:30")
             return

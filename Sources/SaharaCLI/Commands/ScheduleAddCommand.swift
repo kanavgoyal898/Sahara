@@ -27,8 +27,6 @@ struct ScheduleAddCommand: ParsableCommand {
     @Option(help: "daily (default), weekdays, weekends, or days such as mon,wed,fri.")
     var days = "daily"
 
-    private var heatMode: HeatMode { .chassis }
-
     @Option(name: .shortAndLong, help: "cozy (default), warm or toasty.")
     var preset = Preset.cozy
 
@@ -60,25 +58,40 @@ struct ScheduleAddCommand: ParsableCommand {
         }
     }
 
+    /// The schedule these arguments describe, on a Mac that steers by `mode`.
+    func makeSchedule(mode: HeatMode) throws -> WarmupSchedule {
+        if mode == .cpu && target != nil {
+            throw ValidationError(StartCommand.targetNeedsBatterySensor)
+        }
+        let days = ScheduleDays.parse(days) ?? .daily
+        let seconds = try duration.map { try SessionDuration.parse($0) }
+        if let readyBy, let ready = ClockTime.parse(readyBy) {
+            let schedule = WarmupSchedule.ready(
+                by: ready, days: days, mode: mode, preset: preset, target: target, duration: seconds)
+            guard schedule.lastsUntilReady else {
+                throw ValidationError(
+                    "Warming takes about \(Int(mode.warmUpLead / 60)) minutes, so --duration \(duration ?? "") "
+                        + "would end before \(ready). "
+                        + "Use at least \(Int(mode.warmUpLead / 60))m, or leave --duration out.")
+            }
+            return schedule
+        }
+        guard let time, let start = ClockTime.parse(time) else {
+            throw ValidationError("Give either a start time (sahara schedule add 8:30) or --ready-by 8:30.")
+        }
+        return WarmupSchedule(
+            start: start, days: days, mode: mode, preset: preset, target: target, duration: seconds)
+    }
+
     func run() throws {
         let terminal = Terminal()
         let updated = ScheduleStore.standard().migrateLegacyJobs()
         if updated > 0 {
             terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
         }
-        let days = ScheduleDays.parse(days) ?? .daily
-        let seconds = try duration.map { try SessionDuration.parse($0) }
-        let schedule: WarmupSchedule
-        if let readyBy, let ready = ClockTime.parse(readyBy) {
-            schedule = .ready(
-                by: ready, days: days, mode: heatMode, preset: preset, target: target, duration: seconds)
-        } else if let time, let start = ClockTime.parse(time) {
-            schedule = WarmupSchedule(
-                start: start, days: days, mode: heatMode, preset: preset, target: target, duration: seconds)
-        } else {
-            throw ValidationError("Give either a start time (sahara schedule add 8:30) or --ready-by 8:30.")
-        }
-        if let target, SafetyLimits.clampTarget(target, for: heatMode).wasClamped {
+        let mode = HeatMode.detect(from: HIDTemperatureSource())
+        let schedule = try makeSchedule(mode: mode)
+        if let target, SafetyLimits.clampTarget(target, for: mode).wasClamped {
             terminal.warn(
                 "Target \(Format.celsius(target)) is outside the safe range; "
                     + "using \(Format.celsius(schedule.targetCelsius)).")

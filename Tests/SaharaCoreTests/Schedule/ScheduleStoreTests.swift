@@ -132,4 +132,13 @@ struct ScheduleStoreTests {
     @Test func listIsEmptyWithoutADirectory() {
         #expect(store(RecordingServices()).list().isEmpty)
     }
+
+    @Test func listsTargetsForTheModeThisMacUses() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(RecordingServices())
+        let schedule = WarmupSchedule(start: at(8), mode: .cpu, preset: .cozy)
+        try store.add(schedule, executable: "/s")
+        #expect(store.list(mode: .cpu) == [schedule])
+        #expect(store.list(mode: .cpu).first?.targetCelsius == Preset.cozy.target(for: .cpu))
+    }
 }

@@ -63,20 +63,21 @@ public struct ScheduleStore: Sendable {
         }
     }
 
-    /// Sahara's schedules, earliest first.
-    public func list() -> [WarmupSchedule] {
-        entries().map(\.schedule)
+    /// Sahara's schedules, earliest first. `mode` is what this Mac steers by: a
+    /// job doesn't store it, and preset targets depend on it.
+    public func list(mode: HeatMode = .chassis) -> [WarmupSchedule] {
+        entries(mode: mode).map(\.schedule)
     }
 
     /// Sahara's schedules with the program each one runs, earliest first.
-    public func entries() -> [(schedule: WarmupSchedule, executable: String?)] {
+    public func entries(mode: HeatMode = .chassis) -> [(schedule: WarmupSchedule, executable: String?)] {
         let files =
             (try? FileManager.default.contentsOfDirectory(at: agentsDirectory, includingPropertiesForKeys: nil)) ?? []
         return
             files
             .filter { $0.lastPathComponent.hasPrefix(WarmupSchedule.labelPrefix) && $0.pathExtension == "plist" }
             .compactMap { url -> (WarmupSchedule, String?)? in
-                guard let data = try? Data(contentsOf: url), let schedule = LaunchAgent.decode(data) else {
+                guard let data = try? Data(contentsOf: url), let schedule = LaunchAgent.decode(data, mode: mode) else {
                     return nil
                 }
                 return (schedule, LaunchAgent.executable(in: data))

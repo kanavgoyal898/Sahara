@@ -28,4 +28,12 @@ struct ExecutableLocatorTests {
         #expect(ExecutableLocator.isDevelopmentBuild("/Users/me/Sahara/.build/release/sahara"))
         #expect(!ExecutableLocator.isDevelopmentBuild("/opt/homebrew/bin/sahara"))
     }
+
+    @Test(arguments: [(".", "/Users/me/tools/sahara"), ("bin", "/Users/me/tools/bin/sahara")])
+    func makesRelativePathEntriesAbsolute(entry: String, expected: String) {
+        let found = ExecutableLocator.resolve(
+            argv0: "sahara", workingDirectory: "/Users/me/tools", searchPath: "/usr/bin:" + entry,
+            isExecutable: { !$0.hasPrefix("/usr/bin") })
+        #expect(found == expected)
+    }
 }

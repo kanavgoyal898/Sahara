@@ -17,4 +17,12 @@ struct HeatModeTests {
     @Test func steersByTheCPUWithoutABatterySensor() {
         #expect(HeatMode.suited(to: readings(battery: nil)) == .cpu)
     }
+
+    @Test func detectsWhatThisMacCanSteerBy() {
+        #expect(HeatMode.detect(from: ScriptedTemperatures(cpu: [50])) == .chassis)
+        let desktop = TemperatureSnapshot(cpuMax: 50, cpuAverage: 50, battery: nil)
+        #expect(HeatMode.detect(from: ScriptedTemperatures([.success(desktop)])) == .cpu)
+        // Unknown: assume a MacBook.
+        #expect(HeatMode.detect(from: ScriptedTemperatures([.failure(.unavailable)])) == .chassis)
+    }
 }

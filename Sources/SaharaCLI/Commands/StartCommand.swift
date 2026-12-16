@@ -30,6 +30,10 @@ struct StartCommand: ParsableCommand {
 
     static let defaultPreset = Preset.cozy
 
+    static let targetNeedsBatterySensor =
+        "This Mac has no battery temperature sensor, so Sahara steers by the CPU. "
+        + "Use --preset instead of --target."
+
     private static func presetText(_ preset: Preset) -> String {
         "\(Int(preset.target(for: .chassis))) °C"
     }
@@ -107,7 +111,7 @@ struct StartCommand: ParsableCommand {
         let probe = makeSession(
             mode: .cpu, target: Self.defaultPreset.target(for: .cpu), duration: 60, limits: limits, workers: 1,
             gpu: nil)
-        let initial = probe.sample()
+        let initial = probe.sampleForStart()
         if case .abort(let reason) = SafetyPolicy(limits: limits).evaluate(initial) {
             terminal.error("Not starting: \(reason)")
             throw ExitCode(2)
@@ -115,9 +119,7 @@ struct StartCommand: ParsableCommand {
 
         let mode = HeatMode.suited(to: initial)
         if mode == .cpu && target != nil {
-            terminal.error(
-                "This Mac has no battery temperature sensor, so Sahara steers by the CPU. "
-                    + "Use --preset instead of --target.")
+            terminal.error(Self.targetNeedsBatterySensor)
             throw ExitCode(2)
         }
         var targetCelsius = (preset ?? Self.defaultPreset).target(for: mode)
