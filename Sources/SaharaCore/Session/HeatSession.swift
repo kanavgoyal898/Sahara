@@ -50,7 +50,10 @@ public final class HeatSession {
             let snapshot = try temperatures.read()
             cpu = snapshot.cpuMax  // Hottest die: the conservative choice.
             battery = snapshot.battery
-            sensorFailures = 0
+            // Chassis mode steers by the battery and relies on its emergency
+            // stop, so a read without it is as blind as a failed one.
+            let isBlind = config.mode == .chassis && battery == nil
+            sensorFailures = isBlind ? sensorFailures + 1 : 0
         } catch {
             sensorFailures += 1
         }
@@ -153,7 +156,8 @@ public final class HeatSession {
                         _ = fanGovernor.update(fanLoad: fanLoad, dt: dt)
                     }
                     aim = chassisController.aimCelsius
-                    effortCap = min(maxDuty, fanGovernor.cap)
+                    let chassisCap = ChassisController.effortCap(target: target, chassis: readings.batteryCelsius)
+                    effortCap = min(maxDuty, fanGovernor.cap, chassisCap)
                     if !isPaused && fanGovernor.isLimiting {
                         notes.append("fans are up, easing off so heat stays in the case")
                     }

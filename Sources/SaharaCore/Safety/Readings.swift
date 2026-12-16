@@ -5,7 +5,8 @@ public struct Readings: Sendable, Equatable {
     public var thermalLevel: ThermalLevel
     public var isLowPowerModeEnabled: Bool
     public var power: PowerStatus
-    /// Consecutive ticks on which the temperature source threw.
+    /// Consecutive ticks on which the temperature source threw or, in chassis
+    /// mode, had no battery reading.
     public var consecutiveSensorFailures: Int
     /// Fan speeds, or `nil` if unknown. Informational: not a safety signal.
     public var fans: FanStatus?

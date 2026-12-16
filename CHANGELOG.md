@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- A session that warms the case now stops after three readings in a row without a
+  battery temperature. Before, it kept heating without its 40 °C battery stop.
+- Heating is cut when the case is already above its target: effort falls to zero
+  between the target and 1 °C above it. Before, Sahara kept the CPU at 55 °C or
+  more however warm the case was.
+
 ## [0.5.3] - 2026-12-10
 
 ### Added

@@ -81,6 +81,35 @@ struct ChassisSessionTests {
         #expect(summary.outcome == .aborted(.batteryTooHot(celsius: 40)))
     }
 
+    @Test func stopsWhenTheBatteryReadingDisappears() {
+        let load = RecordingLoad()
+        let summary = session(
+            temps: [snapshot(cpu: 60, battery: 30), snapshot(cpu: 60, battery: nil)], load: load
+        ).run()
+        #expect(summary.outcome == .aborted(.sensorFailure))
+        #expect(summary.elapsed < 5)  // One good tick, then three without a reading.
+        #expect(load.snapshot.stopped)
+    }
+
+    @Test func aBriefGapInBatteryReadingsIsTolerated() {
+        let summary = session(
+            temps: [
+                snapshot(cpu: 60, battery: 30), snapshot(cpu: 60, battery: nil), snapshot(cpu: 60, battery: nil),
+                snapshot(cpu: 60, battery: 30),
+            ], duration: 20
+        ).run()
+        #expect(summary.outcome == .completed)
+    }
+
+    @Test func doesNotHeatACaseThatIsAlreadyTooWarm() {
+        let load = RecordingLoad()
+        // The CPU is cool enough that its own controller would heat.
+        let summary = session(temps: [snapshot(cpu: 45, battery: 37)], target: 32, load: load).run()
+        #expect(summary.outcome == .completed)
+        #expect(load.snapshot.duties.count > 10)
+        #expect(load.snapshot.duties.allSatisfy { $0 == 0 })
+    }
+
     @Test func clampsTargetsToTheChassisRange() {
         #expect(SessionConfig(mode: .chassis, targetCelsius: 50).targetCelsius == SafetyLimits.chassisTargetCeiling)
         #expect(SessionControl(targetCelsius: 50, mode: .chassis).targetCelsius == SafetyLimits.chassisTargetCeiling)
