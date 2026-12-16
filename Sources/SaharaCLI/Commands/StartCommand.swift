@@ -167,9 +167,8 @@ struct StartCommand: ParsableCommand {
         }
 
         // Nobody may be at the keyboard, and an idle Mac would go back to sleep.
-        let activity = ProcessInfo.processInfo.beginActivity(
-            options: .idleSystemSleepDisabled, reason: "Sahara is warming this Mac")
-        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let sleepBlocker = SleepBlocker(reason: "Sahara is warming this Mac", timeout: seconds)
+        defer { withExtendedLifetime(sleepBlocker) {} }
 
         let label = target != nil ? "custom" : Dashboard.label(forTarget: targetCelsius, mode: mode)
         let control = SessionControl(targetCelsius: targetCelsius, mode: mode)
