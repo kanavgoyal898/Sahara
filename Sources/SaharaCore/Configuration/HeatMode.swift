@@ -53,10 +53,18 @@ public enum HeatMode: String, CaseIterable, Sendable {
     }
 
     /// The mode a session on this Mac would use, for describing schedules.
-    /// Assumes a battery sensor if the sensors can't be read right now.
-    public static func detect(from source: any TemperatureSource) -> HeatMode {
-        guard let snapshot = try? source.read() else { return .chassis }
-        return snapshot.battery == nil ? .cpu : .chassis
+    /// Tries a few times, as a session does, so one missing battery reading
+    /// doesn't look like a Mac without the sensor. Assumes there is one if the
+    /// sensors can't be read at all.
+    public static func detect(from source: any TemperatureSource, clock: any SessionClock = SystemClock()) -> HeatMode {
+        var couldRead = false
+        for attempt in 1...SafetyLimits().maxConsecutiveSensorFailures {
+            if attempt > 1 { clock.sleep(HeatSession.startRetryInterval) }
+            guard let snapshot = try? source.read() else { continue }
+            if snapshot.battery != nil { return .chassis }
+            couldRead = true
+        }
+        return couldRead ? .cpu : .chassis
     }
 
     /// Steer by the case (battery) temperature when there's a sensor for it,

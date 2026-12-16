@@ -75,13 +75,15 @@ public final class HeatSession {
         )
     }
 
-    /// Samples before a session starts, trying again if a read fails. A single
-    /// glitch mustn't look like a Mac without a battery sensor. If every try
-    /// fails, the safety policy refuses to start.
+    /// Samples before a session starts, trying again if a read fails or has no
+    /// battery temperature. A single glitch mustn't look like a Mac without a
+    /// battery sensor. If every read fails, the safety policy refuses to start.
     public func sampleForStart() -> Readings {
         var readings = sample()
         var attempts = 1
-        while readings.consecutiveSensorFailures > 0 && attempts < config.limits.maxConsecutiveSensorFailures {
+        while readings.consecutiveSensorFailures > 0 || readings.batteryCelsius == nil,
+            attempts < config.limits.maxConsecutiveSensorFailures
+        {
             clock.sleep(Self.startRetryInterval)
             readings = sample()
             attempts += 1
