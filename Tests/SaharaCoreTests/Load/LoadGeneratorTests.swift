@@ -28,16 +28,23 @@ struct LoadGeneratorTests {
     }
 
     @Test func runsAgainAfterTheWatchdogStoppedIt() {
-        let load = LoadGenerator(workerCount: 2, period: 0.02, heartbeatTimeout: 0.1)
+        let load = LoadGenerator(workerCount: 2, period: 0.02, heartbeatTimeout: 0.5)
         load.start()
-        Thread.sleep(forTimeInterval: 0.4)  // no heartbeats
-        #expect(!load.isRunning)
+        #expect(stopsOnItsOwn(load))
         load.stop()
         load.start()
-        load.setDuty(0.2)
-        Thread.sleep(forTimeInterval: 0.05)
         #expect(load.isRunning)
+        // Only live workers can trip the watchdog a second time.
+        #expect(stopsOnItsOwn(load))
         load.stop()
+    }
+
+    /// Waits, without sending heartbeats, for the workers to stand down. The
+    /// limit is generous because CI machines can stall.
+    func stopsOnItsOwn(_ load: LoadGenerator) -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while load.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        return !load.isRunning
     }
 
     @Test func workersRunAtUserInitiatedPriorityByDefault() {
