@@ -61,4 +61,30 @@ struct WarmupScheduleTests {
         #expect(weekdays.label != WarmupSchedule(start: eight).label)
         #expect(weekdays.label == WarmupSchedule(start: eight, days: .weekdays, preset: .toasty).label)
     }
+
+    @Test(arguments: [(8, 30), (8, 31), (8, 40), (8, 29)])
+    func aJobNearItsTimeIsNotMissed(hour: Int, minute: Int) {
+        let label = WarmupSchedule(start: .at(8, 30), days: .weekdays).label
+        #expect(WarmupSchedule.missedStart(label: label, now: .at(hour, minute)) == nil)
+    }
+
+    @Test(arguments: [(8, 41), (19, 0), (23, 59), (3, 0)])
+    func aJobStartedLongAfterItsTimeIsMissed(hour: Int, minute: Int) {
+        let label = WarmupSchedule(start: .at(8, 30)).label
+        #expect(WarmupSchedule.missedStart(label: label, now: .at(hour, minute)) == .at(8, 30))
+    }
+
+    @Test func latenessWrapsAroundMidnight() {
+        let label = WarmupSchedule(start: .at(23, 55)).label
+        #expect(WarmupSchedule.missedStart(label: label, now: .at(0, 5)) == nil)
+        #expect(WarmupSchedule.missedStart(label: label, now: .at(0, 6)) == .at(23, 55))
+    }
+
+    @Test(arguments: [
+        nil, "", "0", "application.com.apple.Terminal.1", WarmupSchedule.labelPrefix + "soon",
+        WarmupSchedule.labelPrefix + "9999.daily",
+    ])
+    func onlySaharasJobsCanBeMissed(label: String?) {
+        #expect(WarmupSchedule.missedStart(label: label, now: .at(19)) == nil)
+    }
 }

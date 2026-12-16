@@ -1,10 +1,12 @@
 import Foundation
 
+/// Keeps counting while the Mac sleeps, so a session interrupted by closing the
+/// lid is over at its usual time instead of resuming hours later.
 public struct SystemClock: SessionClock {
     public init() {}
 
     public func now() -> TimeInterval {
-        Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+        Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000
     }
 
     public func sleep(_ seconds: TimeInterval) {

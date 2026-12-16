@@ -84,12 +84,18 @@ struct StartCommand: ParsableCommand {
 
     func run() throws {
         let terminal = Terminal()
-        // One session at a time: a scheduled warm-up mustn't stack on a manual one.
-        guard let lock = InstanceLock.acquire() else {
-            terminal.error("Not starting: another Sahara session is already running.")
-            throw ExitCode(2)
+        // launchd sets XPC_SERVICE_NAME to the label of the job it's running.
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        if let now = ClockTime(hour: clock.hour ?? 0, minute: clock.minute ?? 0),
+            let due = WarmupSchedule.missedStart(
+                label: ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"], now: now)
+        {
+            terminal.line("Skipped: this warm-up was due at \(due), and it's now \(now).")
+            return
         }
-        defer { withExtendedLifetime(lock) {} }
+        // Say so before asking any questions, but don't keep the lock yet: a
+        // setup menu left open mustn't block a scheduled warm-up.
+        _ = try acquireLock(terminal)
         let updated = ScheduleStore.standard().migrateLegacyJobs()
         if updated > 0 {
             terminal.line("Updated \(updated) scheduled warm-up\(updated == 1 ? "" : "s") for this version of Sahara.")
@@ -137,6 +143,10 @@ struct StartCommand: ParsableCommand {
             seconds = choice.duration
         }
 
+        // One session at a time: a scheduled warm-up mustn't stack on a manual one.
+        let lock = try acquireLock(terminal)
+        defer { withExtendedLifetime(lock) {} }
+
         let workers = gentle ? LoadGenerator.defaultWorkerCount : mode.defaultWorkerCount
         let gpu = gentle ? nil : GPULoadGenerator()
         if !gentle && gpu == nil {
@@ -156,6 +166,11 @@ struct StartCommand: ParsableCommand {
             throw ExitCode(2)
         }
 
+        // Nobody may be at the keyboard, and an idle Mac would go back to sleep.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: .idleSystemSleepDisabled, reason: "Sahara is warming this Mac")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+
         let label = target != nil ? "custom" : Dashboard.label(forTarget: targetCelsius, mode: mode)
         let control = SessionControl(targetCelsius: targetCelsius, mode: mode)
         let summary =
@@ -171,6 +186,14 @@ struct StartCommand: ParsableCommand {
         if case .aborted = summary.outcome {
             throw ExitCode(3)
         }
+    }
+
+    private func acquireLock(_ terminal: Terminal) throws -> InstanceLock {
+        guard let lock = InstanceLock.acquire() else {
+            terminal.error("Not starting: another Sahara session is already running.")
+            throw ExitCode(2)
+        }
+        return lock
     }
 
     private func makeSession(

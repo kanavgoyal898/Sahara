@@ -16,6 +16,12 @@ All notable changes to this project are documented here. The format is based on
   over SSH with nobody logged in. The old schedule is put back instead.
 - Memory no longer grows while the GPU heats. It grew by about 2 MB every second
   on an M3 Pro, which adds up to gigabytes over a full session.
+- The Mac no longer goes to sleep from inactivity during a session, which cut
+  unattended warm-ups short. Time spent asleep with the lid closed now counts
+  toward the session, so it can't resume hours later.
+- A scheduled warm-up missed while the Mac slept is skipped instead of running
+  whenever the Mac next wakes.
+- A setup menu left open no longer blocks scheduled warm-ups.
 
 ### Changed
 - `sahara schedule remove` only removes warm-ups that start at the given time.

@@ -142,9 +142,12 @@ to `~/Library/Logs/Sahara/`, with every safety check in place: on battery or in
 Low Power Mode it simply doesn't start. Only one Sahara session heats at a time,
 so a scheduled warm-up never stacks on one you started by hand.
 
-launchd runs jobs only while the Mac is awake. `schedule add` prints an optional
+launchd runs jobs only while the Mac is awake. A warm-up missed during sleep is
+skipped, not run late: it has to start within 10 minutes of its time. `schedule add` prints an optional
 `sudo pmset repeat wakeorpoweron ...` command that wakes the Mac a minute before.
 macOS keeps a single repeating wake time, so that replaces any you set before.
+Once a session starts, the Mac stays awake until it ends, unless you close the lid
+or put it to sleep yourself.
 
 Schedule from an installed `sahara` (Homebrew or the install script). A schedule
 made from a development build stops working when that build is cleaned, and
@@ -152,7 +155,7 @@ made from a development build stops working when that build is cleaned, and
 
 | Exit code | Meaning                                    |
 |-----------|--------------------------------------------|
-| `0`       | Finished, or you stopped it                |
+| `0`       | Finished, you stopped it, or a scheduled warm-up was skipped for being late |
 | `1`       | A schedule couldn't be saved or found, or an update failed |
 | `2`       | Refused to start (a safety check failed, or another session is running) |
 | `3`       | Stopped mid-session by a safety check      |
@@ -172,7 +175,7 @@ them can stop the heating.
 | **macOS thermal pressure** | Stops at `serious`/`critical`; caps effort at 30 % under `fair`. |
 | **Sensor fail-safe** | Without CPU readings (for example on Intel Macs), effort is capped at 40 % and macOS thermal pressure guides it. Stops after 3 consecutive sensor failures. When warming the case, a missing battery reading counts as one. |
 | **Power** | Refuses on battery unless `--allow-battery` is set, and stops below 30 % charge. Refuses in Low Power Mode unless `--allow-low-power` is set. |
-| **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. |
+| **Time limit** | Defaults to 45 minutes; the maximum is 2 hours. Time the Mac spends asleep counts. |
 | **One session at a time** | A per-user lock stops a second session, such as a scheduled warm-up, from starting while one is running. |
 | **Watchdog** | Worker threads stop on their own if the control loop goes quiet for 3 s, so a hang can never leave your CPU pinned. |
 | **GPU** | Heats with matrix multiplication, the GPU's most power-hungry work, in batches of at most ~8 ms so the screen keeps drawing, with the same 3 s watchdog as the CPU. The GPU takes the first 40% of the effort range and the CPU the rest, so the GPU keeps running flat out while the CPU eases off. A GPU error stops it for the session, and Sahara says so. `--gentle` leaves it out. |
