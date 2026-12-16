@@ -12,6 +12,10 @@
 /// way, `HeatController` turns the aim into load and the safety policy has the
 /// final say on every tick.
 public final class HeatSession {
+    /// Longest step the controllers see, in ticks. After a long gap (the Mac
+    /// slept, or the process was suspended) this keeps the ramp limit meaningful.
+    static let maximumTicksPerStep = 5.0
+
     private let config: SessionConfig
     private let temperatures: any TemperatureSource
     private let system: any SystemStateProvider
@@ -138,7 +142,9 @@ public final class HeatSession {
                 break loop
 
             case .proceed(let maxDuty, let warning):
-                let dt = ticks == 0 ? config.tickInterval : now - lastTick
+                let dt =
+                    ticks == 0
+                    ? config.tickInterval : min(now - lastTick, config.tickInterval * Self.maximumTicksPerStep)
                 let target = control.targetCelsius
                 let isPaused = control.isPaused
                 var notes = [warning].compactMap { $0 }

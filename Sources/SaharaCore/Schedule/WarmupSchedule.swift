@@ -49,6 +49,24 @@ public struct WarmupSchedule: Equatable, Sendable {
         Self.labelPrefix + String(format: "%02d%02d", start.hour, start.minute) + "." + days.slug
     }
 
+    /// Minutes either side of its start time that a job may still run.
+    static let startTolerance = 10
+
+    /// The start time of the job called `label`, if `now` is too far from it.
+    ///
+    /// launchd runs a job it missed while the Mac slept as soon as the Mac
+    /// wakes, which can be hours later. `nil` for anything but Sahara's jobs.
+    public static func missedStart(label: String?, now: ClockTime) -> ClockTime? {
+        guard let label, label.hasPrefix(labelPrefix) else { return nil }
+        // The label holds the time as HHMM; see `label`.
+        let digits = label.dropFirst(labelPrefix.count).prefix(4)
+        guard digits.count == 4, let hour = Int(digits.prefix(2)), let minute = Int(digits.suffix(2)),
+            let start = ClockTime(hour: hour, minute: minute)
+        else { return nil }
+        let apart = abs(now.minutesSinceMidnight - start.minutesSinceMidnight)
+        return min(apart, 24 * 60 - apart) > startTolerance ? start : nil
+    }
+
     /// Arguments for `sahara` that run this warm-up unattended.
     public var arguments: [String] {
         // What to steer by is chosen at run time, so it isn't stored.

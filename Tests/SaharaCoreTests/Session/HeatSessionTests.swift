@@ -158,4 +158,20 @@ struct HeatSessionTests {
         #expect(abs(summary.averageDuty - expected) < 1e-9)
         #expect(summary.averageDuty > 0.4)
     }
+
+    @Test func aLongGapBetweenTicksDoesNotBypassTheRampLimit() {
+        let clock = FakeClock()
+        var duties: [Double] = []
+        let session = HeatSession(
+            config: SessionConfig(targetCelsius: 80, duration: 1_000),
+            temperatures: ScriptedTemperatures(cpu: [40]), system: FixedSystemState(), power: FixedPower(),
+            load: RecordingLoad(), clock: clock)
+        _ = session.run(onTick: {
+            duties.append($0.duty)
+            if duties.count == 2 { clock.sleep(600) }  // Suspended, or the Mac was asleep.
+        })
+        let step = HeatController().maxRampPerSecond * HeatSession.maximumTicksPerStep
+        #expect(duties[2] <= duties[1] + step + 1e-9)
+        #expect(duties[2] < 1)
+    }
 }
