@@ -73,6 +73,17 @@ struct ScheduleStoreTests {
         #expect(services.snapshot.loaded.count == 2)  // The first add, then the old one put back.
     }
 
+    @Test func saysSoWhenTheOldScheduleCannotBeReloadedEither() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(RecordingServices(failingAttempts: 2...3))
+        let old = WarmupSchedule(start: at(8), preset: .cozy)
+        try store.add(old, executable: "/s")
+        #expect(throws: ScheduleError.previousNotReloaded("Bootstrap failed: 5: Input/output error")) {
+            try store.add(WarmupSchedule(start: at(8), preset: .toasty), executable: "/s")
+        }
+        #expect(store.list() == [old])
+    }
+
     @Test func failedMigrationKeepsTheLegacyJob() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = store(RecordingServices(failLoads: true))
