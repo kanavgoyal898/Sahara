@@ -39,4 +39,24 @@ struct SplitLoadTests {
         #expect(cpu.snapshot.duties == [0, 1])
         #expect(gpu.snapshot.duties == [0.5, 1])
     }
+
+    @Test func theCPUTakesOverWhenTheGPUHasFailed() {
+        let cpu = RecordingLoad()
+        let load = SplitLoad(cpu: cpu, gpu: RecordingLoad(hasFailed: true), gpuShare: 0.4)
+        load.start()
+        load.setDuty(0.3)
+        load.setDuty(1)
+        #expect(cpu.snapshot.duties == [0.3, 1])
+        #expect(load.isRunning)  // A failed GPU can't be restarted, so it doesn't count.
+    }
+
+    @Test func isNotRunningOnceEitherPartHasStoppedWithoutFailing() {
+        let gpu = RecordingLoad(tripsAfter: 1)
+        let load = SplitLoad(cpu: RecordingLoad(), gpu: gpu, gpuShare: 0.4)
+        #expect(!load.isRunning)
+        load.start()
+        #expect(load.isRunning)
+        load.setDuty(0.5)
+        #expect(!load.isRunning)
+    }
 }

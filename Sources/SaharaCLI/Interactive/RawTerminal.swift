@@ -9,6 +9,9 @@ import os
 enum RawTerminal {
     private static let saved = OSAllocatedUnfairLock<termios?>(initialState: nil)
 
+    /// `_POSIX_VDISABLE`, which Swift doesn't import: turns a control key off.
+    private static let disabledKey: UInt8 = 0xFF
+
     /// `true` when both stdin and stdout are terminals.
     static var isAvailable: Bool {
         isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0
@@ -31,6 +34,10 @@ enum RawTerminal {
         withUnsafeMutableBytes(of: &raw.c_cc) { cc in
             cc[Int(VMIN)] = 1
             cc[Int(VTIME)] = 0
+            // No Ctrl-Z or Ctrl-Y: suspending would leave the shell on the
+            // dashboard's screen with echo off.
+            cc[Int(VSUSP)] = disabledKey
+            cc[Int(VDSUSP)] = disabledKey
         }
         tcsetattr(STDIN_FILENO, TCSANOW, &raw)
     }
