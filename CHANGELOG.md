@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-17
+
 ### Fixed
 - A session that warms the case now stops after three readings in a row without a
   battery temperature. Before, it kept heating without its 40 °C battery stop.
@@ -14,6 +16,8 @@ All notable changes to this project are documented here. The format is based on
   more however warm the case was.
 - A schedule is no longer lost when launchd refuses its replacement, for example
   over SSH with nobody logged in. The old schedule is put back instead.
+- Replacing a schedule while its warm-up is running works. Before, launchd refused
+  the new one because the old one was still shutting down.
 - Memory no longer grows while the GPU heats. It grew by about 2 MB every second
   on an M3 Pro, which adds up to gigabytes over a full session.
 - The Mac no longer goes to sleep from inactivity during a session, which cut
@@ -181,7 +185,8 @@ All notable changes to this project are documented here. The format is based on
   guards, time limits, and a load watchdog.
 - GitHub Actions CI on macOS.
 
-[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/kanavgoyal898/Sahara/compare/v0.5.0...v0.5.1
